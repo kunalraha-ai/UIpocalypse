@@ -356,11 +356,13 @@ export async function exportRunTests(opts: {
       }
       let content = built.content;
       if (stabilityNote) {
-        // splice the stability line into the header (after the verify line)
-        content = built.content.replace(
-          ' * The swarm found this bug; verify_fix confirmed the fix; this test pins it.',
-          ` * The swarm found this bug; verify_fix confirmed the fix; this test pins it.\n * ${stabilityNote}`,
-        );
+        // splice the stability line in, replacing the not-run placeholder
+        content = built.content
+          .replace(
+            ' * The swarm found this bug; verify_fix confirmed the fix; this test pins it.',
+            ` * The swarm found this bug; verify_fix confirmed the fix; this test pins it.\n * ${stabilityNote}`,
+          )
+          .replace(' * Stability gate not run — export with stress enabled before trusting it in CI.\n', '');
       }
       // distinct clusters can slug to the same filename (e.g. "Uncaught
       // ReferenceError: X" and "ReferenceError: X") — never overwrite silently
