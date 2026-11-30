@@ -151,9 +151,27 @@ function Card({ children, className = '', interactive = false }: { children: Rea
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return <a href="#/" className="logo" aria-label="UIpocalypse home">
-    <span className="logo-mark"><span/><span/><span/></span>
+    <span className="logo-mark">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="9"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <line x1="12" y1="1.5" x2="12" y2="5"/>
+        <line x1="12" y1="19" x2="12" y2="22.5"/>
+        <line x1="1.5" y1="12" x2="5" y2="12"/>
+        <line x1="19" y1="12" x2="22.5" y2="12"/>
+      </svg>
+    </span>
     {!compact && <span>UI<span>pocalypse</span></span>}
   </a>
+}
+
+/** panel-collapse icon — the [█| ] pattern used by ChatGPT, Gemini, Notion */
+function PanelIcon({ open }: { open: boolean }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'transform var(--t) var(--ease)', transform: open ? 'rotate(0deg)' : 'rotate(180deg)' }}>
+    <rect x="3" y="4" width="18" height="16" rx="3"/>
+    <line x1="15" y1="4" x2="15" y2="20"/>
+    {open && <rect x="5.5" y="7" width="7" height="10" rx="1" fill="currentColor" opacity="0.2" stroke="none"/>}
+  </svg>
 }
 
 function ThemeToggle({ theme, setTheme }: { theme: string; setTheme: (x: string) => void }) {
@@ -801,8 +819,7 @@ function AppShell({children, theme, setTheme}:{children:ReactNode;theme:string;s
   const [sideOpen,setSideOpen]=useState(()=>localStorage.getItem('ui-side')==='open')
   const toggleSide=()=>{ setSideOpen(v=>{ localStorage.setItem('ui-side',v?'closed':'open'); return !v }) }
   return <div className={`app-shell ${sideOpen?'side-open':''}`}><aside className="app-side">
-    <Logo compact={!sideOpen}/>
-    <button className="side-toggle" onClick={toggleSide} aria-label={sideOpen?'Collapse sidebar':'Expand sidebar'} title={sideOpen?'Collapse sidebar':'Expand sidebar'}><Icon name="arrow"/></button>
+    <div className="logo-row"><Logo compact={!sideOpen}/><button className="side-toggle" onClick={toggleSide} aria-label={sideOpen?'Collapse sidebar':'Expand sidebar'} title={sideOpen?'Collapse sidebar':'Expand sidebar'}><PanelIcon open={sideOpen}/></button></div>
     <nav>{appNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
     <div className="side-group-label">Monitoring</div>
     <nav>{monitorNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
