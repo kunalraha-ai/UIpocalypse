@@ -1555,7 +1555,8 @@ function StateGraph() {
   return <div className="app-page graph-page"><AppPageHead title="State graph" copy={layout?`Run #${runId} · ${layout.visitedCount} of ${layout.states.length} discovered states visited · drag nodes to rearrange · scroll to zoom`:`Run #${runId||'—'}`} actions={<Button to={`/app/report?run=${runId}`} variant="secondary">Back to report</Button>}/>
     <div className="graph-legend"><span><i className="visited"/>Visited</span><span><i className="unreached"/>Unreached</span><span><i className="skipped"/>Contains skipped actions</span></div>
     {!graph&&<Card><p style={{padding:'1rem'}}>No graph data{runId?'':' — no runs recorded yet.'}</p></Card>}
-    {graph&&layout&&<div className="graph-canvas" ref={canvasRef} onWheel={onWheel} onMouseDown={onCanvasDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}>
+    {graph&&layout&&<div className="graph-canvas" ref={canvasRef} onWheel={onWheel} onMouseDown={onCanvasDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
+      style={{ backgroundSize:`${24*zoom}px ${24*zoom}px`, backgroundPosition:`${pan.x}px ${pan.y}px` }}>
       <div className="graph-world" style={{ transform:`translate(${pan.x}px,${pan.y}px) scale(${zoom})` }}>
         <svg className="edges" width="2400" height="1200" style={{overflow:'visible'}}>
           {edgePaths.map((d,i)=><path key={i} d={d}/>)}

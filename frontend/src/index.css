@@ -618,9 +618,9 @@ textarea{min-height:96px;resize:vertical;font-family:'Geist Mono';font-size:12px
 .graph-legend .visited{color:var(--good)}
 .graph-legend .unreached{color:var(--muted)}
 .graph-legend .skipped{color:var(--high)}
-.graph-canvas{height:calc(100vh - 200px);min-height:480px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-m);position:relative;overflow:hidden;cursor:grab;user-select:none}
+.graph-canvas{height:calc(100vh - 200px);min-height:480px;background:var(--bg);background-image:radial-gradient(var(--line-2) 1px,transparent 1px);border:1px solid var(--line);border-radius:var(--radius-m);position:relative;overflow:hidden;cursor:grab;user-select:none}
 .graph-canvas:active{cursor:grabbing}
-.graph-world{position:absolute;top:0;left:0;width:10000px;height:5000px;background-image:radial-gradient(var(--line-2) 1px,transparent 1px);background-size:24px 24px;transform-origin:0 0}
+.graph-world{position:absolute;top:0;left:0;transform-origin:0 0}
 .edges{position:absolute;top:0;left:0;pointer-events:none}
 .edges path{fill:none;stroke:var(--line-2);stroke-width:1.5}
 .graph-node{position:absolute;width:150px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 60%,#fff 40%) 0%,var(--surface) 100%);border:1.5px solid var(--good);border-radius:var(--radius-s);padding:12px;box-shadow:0 1px 3px rgba(22,23,26,.05),0 4px 16px rgba(22,23,26,.04);transform:translate(-50%,-50%);cursor:grab;z-index:1}
