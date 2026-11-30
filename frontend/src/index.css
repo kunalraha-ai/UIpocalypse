@@ -446,10 +446,18 @@ ol li{margin:12px 0}
 .app-page-head p{font-size:14px;margin:0}
 
 /* SAFETY STATUS BAR — always visible on every app screen */
-.safety-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-s);background:var(--surface-2);font:500 11px 'Geist Mono';color:var(--ink-2);margin-bottom:24px}
-.safety-bar .sb{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:var(--surface)}
-.safety-bar .sb b{font-weight:600}
-.sb-ok{color:var(--good)}.sb-warn{color:var(--high)}.sb-off{color:var(--muted)}
+/* SAFETY STATUS BAR — one quiet strip, dot indicators, no pills (Linear pattern) */
+.safety-bar{display:flex;align-items:center;gap:0;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface);font:500 11px 'Geist Mono';color:var(--muted);margin-bottom:0}
+.safety-bar .sb{display:inline-flex;align-items:center;gap:7px;padding:0 14px;border-right:1px solid var(--line);white-space:nowrap}
+.safety-bar .sb:last-child{border-right:none}
+.safety-bar .sb b{font-weight:500;color:var(--ink)}
+.safety-bar .sb:before{content:"";width:6px;height:6px;border-radius:50%;flex:none}
+.safety-bar .sb-ok:before{background:var(--good)}
+.safety-bar .sb-warn:before{background:var(--high)}
+.safety-bar .sb-off:before{background:var(--line-2)}
+.safety-bar .sb-off{color:var(--muted)}
+.safety-bar .sb-ok{color:var(--ink-2)}
+.safety-bar .sb-warn{color:var(--ink-2)}
 
 /* metrics / gauges */
 .metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:24px}
