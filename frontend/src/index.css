@@ -623,7 +623,9 @@ textarea{min-height:96px;resize:vertical;font-family:'Geist Mono';font-size:12px
 .graph-world{position:absolute;top:0;left:0;width:2400px;height:1200px;background-image:radial-gradient(var(--line-2) 1px,transparent 1px);background-size:24px 24px;transform-origin:0 0}
 .edges{position:absolute;top:0;left:0;pointer-events:none}
 .edges path{fill:none;stroke:var(--line-2);stroke-width:1.5}
-.graph-node{position:absolute;width:150px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 60%,#fff 40%) 0%,var(--surface) 100%);border:1.5px solid var(--good);border-radius:var(--radius-s);padding:12px;box-shadow:0 1px 3px rgba(22,23,26,.05),0 4px 16px rgba(22,23,26,.04);transform:translate(-50%,-50%);cursor:help;z-index:1}
+.graph-node{position:absolute;width:150px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 60%,#fff 40%) 0%,var(--surface) 100%);border:1.5px solid var(--good);border-radius:var(--radius-s);padding:12px;box-shadow:0 1px 3px rgba(22,23,26,.05),0 4px 16px rgba(22,23,26,.04);transform:translate(-50%,-50%);cursor:grab;z-index:1}
+.graph-node:active{cursor:grabbing}
+.graph-node.dragging{box-shadow:0 4px 12px rgba(22,23,26,.08),0 16px 48px rgba(22,23,26,.12);z-index:5;border-color:var(--accent)}
 .graph-node:hover{box-shadow:0 2px 6px rgba(22,23,26,.06),0 8px 24px rgba(22,23,26,.07);z-index:2}
 .graph-node small{font:400 10px 'Geist Mono';color:var(--muted)}
 .graph-node b{font-size:12px;margin:3px 0;display:block;font-weight:500}
