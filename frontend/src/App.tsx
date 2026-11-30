@@ -1451,9 +1451,42 @@ function StateGraph() {
   const {query}=routeParts()
   const [runs,setRuns]=useState<RunRow[]|null>(null)
   const [graph,setGraph]=useState<Graph|null>(null)
+  const [zoom,setZoom]=useState(1)
+  const [pan,setPan]=useState({x:0,y:0})
+  const canvasRef=useRef<HTMLDivElement>(null)
+  const dragRef=useRef<{x:number;y:number}|null>(null)
   useEffect(()=>{ api.runs().then(r=>setRuns(r.runs)).catch(()=>{}) },[])
   const runId=Number(query.get('run')??0)||runs?.[runs.length-1]?.id||0
   useEffect(()=>{ if(runId) api.graph(runId).then(setGraph).catch(()=>{}) },[runId])
+
+  const zoomBy=(factor:number,cx?:number,cy?:number)=>{
+    setZoom(z=>{
+      const nz=Math.min(3,Math.max(0.25,z*factor))
+      if(cx!==undefined&&cy!==undefined){
+        setPan(p=>{
+          const s=nz/z
+          return { x: cx-(cx-p.x)*s, y: cy-(cy-p.y)*s }
+        })
+      }
+      return nz
+    })
+  }
+  const onWheel=(e:React.WheelEvent)=>{
+    e.preventDefault()
+    const rect=canvasRef.current?.getBoundingClientRect()
+    if(!rect) return
+    const cx=e.clientX-rect.left, cy=e.clientY-rect.top
+    zoomBy(e.deltaY<0?1.15:1/1.15,cx,cy)
+  }
+  const onDown=(e:React.MouseEvent)=>{
+    if((e.target as HTMLElement).closest('.graph-node')) return
+    dragRef.current={x:e.clientX-pan.x,y:e.clientY-pan.y}
+  }
+  const onMove=(e:React.MouseEvent)=>{
+    if(!dragRef.current) return
+    setPan({x:e.clientX-dragRef.current.x,y:e.clientY-dragRef.current.y})
+  }
+  const onUp=()=>{ dragRef.current=null }
 
   // layout: BFS layers from the first-discovered state; status from transitions + skip reasons
   const layout=useMemo(()=>{
@@ -1463,7 +1496,6 @@ function StateGraph() {
     const skippedStates=new Set(graph.actions.filter(a=>a.skip_reason).map(a=>a.state_id))
     const states=graph.states.map(s=>({ ...s, status: visited.has(s.id)?'visited':skippedStates.has(s.id)?'skipped':'unreached' }))
     const byId=new Map(states.map(s=>[s.id,s]))
-    // BFS
     const depth=new Map<number,number>()
     const queue=states.length?[states[0]!.id]:[]
     if(queue.length) depth.set(queue[0]!,0)
@@ -1483,23 +1515,30 @@ function StateGraph() {
       const d=depth.get(s.id)!
       const i=seenDepth.get(d)??0; seenDepth.set(d,i+1)
       const n=perDepth.get(d)!
-      pos.set(s.id,{ x: maxDepth===0?50:8+(d/maxDepth)*84, y: n===1?50:14+((i+0.5)/n)*72 })
+      pos.set(s.id,{ x: maxDepth===0?600:100+(d/maxDepth)*1000, y: n===1?300:60+((i+0.5)/n)*480 })
     }
-    return { states, pos, status(s: typeof states[number]):string{ return s.status }, visitedCount: states.filter(s=>s.status==='visited').length }
+    return { states, pos, visitedCount: states.filter(s=>s.status==='visited').length }
   },[graph])
 
-  return <div className="app-page graph-page"><AppPageHead title="State graph" copy={layout?`Run #${runId} · ${layout.visitedCount} of ${layout.states.length} discovered states visited`:`Run #${runId||'—'}`} actions={<Button to={`/app/report?run=${runId}`} variant="secondary">Back to report</Button>}/>
+  return <div className="app-page graph-page"><AppPageHead title="State graph" copy={layout?`Run #${runId} · ${layout.visitedCount} of ${layout.states.length} discovered states visited · drag to pan · scroll to zoom`:`Run #${runId||'—'}`} actions={<Button to={`/app/report?run=${runId}`} variant="secondary">Back to report</Button>}/>
     <div className="graph-legend"><span><i className="visited"/>Visited</span><span><i className="unreached"/>Unreached</span><span><i className="skipped"/>Contains skipped actions</span></div>
     {!graph&&<Card><p style={{padding:'1rem'}}>No graph data{runId?'':' — no runs recorded yet.'}</p></Card>}
-    {graph&&layout&&<div className="graph-canvas">
-      <svg className="edges" viewBox="0 0 1000 560" preserveAspectRatio="none">
-        {graph.transitions.map((t,i)=><path key={i} d={`M${(layout.pos.get(t.from_state)?.x??0)*10} ${(layout.pos.get(t.from_state)?.y??0)*5.6} C ${((layout.pos.get(t.from_state)?.x??0)+(layout.pos.get(t.to_state)?.x??0))*5} ${(layout.pos.get(t.from_state)?.y??0)*5.6} ${((layout.pos.get(t.from_state)?.x??0)+(layout.pos.get(t.to_state)?.x??0))*5} ${(layout.pos.get(t.to_state)?.y??0)*5.6} ${(layout.pos.get(t.to_state)?.x??0)*10} ${(layout.pos.get(t.to_state)?.y??0)*5.6}`}/>)}
-      </svg>
-      {layout.states.map(s=><div className={`graph-node ${s.status}`} style={{left:`${layout.pos.get(s.id)?.x??0}%`,top:`${layout.pos.get(s.id)?.y??0}%`}} key={s.id}
-        title={s.status==='skipped'?'Actions in this state were skipped by safety policy — the reasons are on the report':s.status==='unreached'?'No agent reached this state during the run — counted as unreached, not hidden':'Reached and explored by at least one agent'}>
-        <small>{s.route??`state ${s.id}`}</small><b>{s.route??`state ${s.id}`}</b>
-        <span>{s.status==='skipped'?'Skipped by policy':s.status==='unreached'?'Never reached':'Visited'}</span>
-      </div>)}
+    {graph&&layout&&<div className="graph-canvas" ref={canvasRef} onWheel={onWheel} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}>
+      <div className="graph-world" style={{ transform:`translate(${pan.x}px,${pan.y}px) scale(${zoom})` }}>
+        <svg className="edges" width="2000" height="600" style={{overflow:'visible'}}>
+          {graph.transitions.map((t,i)=><path key={i} d={`M${layout.pos.get(t.from_state)?.x??0} ${layout.pos.get(t.from_state)?.y??0} C ${(layout.pos.get(t.from_state)?.x??0)+200} ${layout.pos.get(t.from_state)?.y??0} ${(layout.pos.get(t.to_state)?.x??0)-200} ${layout.pos.get(t.to_state)?.y??0} ${layout.pos.get(t.to_state)?.x??0} ${layout.pos.get(t.to_state)?.y??0}`}/>)}
+        </svg>
+        {layout.states.map(s=><div className={`graph-node ${s.status}`} style={{left:`${layout.pos.get(s.id)?.x??0}px`,top:`${layout.pos.get(s.id)?.y??0}px`}} key={s.id}
+          title={s.status==='skipped'?'Actions in this state were skipped by safety policy — the reasons are on the report':s.status==='unreached'?'No agent reached this state during the run — counted as unreached, not hidden':'Reached and explored by at least one agent'}>
+          <small>{s.route??`state ${s.id}`}</small><b>{s.route??`state ${s.id}`}</b>
+          <span>{s.status==='skipped'?'Skipped by policy':s.status==='unreached'?'Never reached':'Visited'}</span>
+        </div>)}
+      </div>
+      <div className="graph-zoom">
+        <button onClick={()=>zoomBy(1.25)} aria-label="Zoom in"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span className="graph-zoom-level">{Math.round(zoom*100)}%</span>
+        <button onClick={()=>zoomBy(1/1.25)} aria-label="Zoom out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 12h14"/></svg></button>
+      </div>
     </div>}
   </div>
 }
