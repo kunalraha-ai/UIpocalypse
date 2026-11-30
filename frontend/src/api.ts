@@ -113,6 +113,10 @@ export type Status = {
   llmMode: string
   llmModeOn: boolean
   machine: { cpu: string; cores: number; ramBytes: number }
+  memoryFreeBytes?: number
+  destructiveOptIn?: boolean
+  externalOptIn?: boolean
+  jobsRunning?: number
   workspace: string
 }
 
@@ -200,7 +204,7 @@ export const api = {
   authzProfiles: () => get<{ profiles: Array<{ name: string; hasState: boolean }> }>('/api/authz/profiles'),
   authzAudit: (url: string) => post<{ started: boolean; profiles: string[] }>('/api/authz/audit', { url }),
   authzStatus: () =>
-    get<{ status: 'running' | 'done'; result: { runId: number; crawled: number; tested: number; exposures: number; target: string } | null; error?: string }>('/api/authz/audit'),
+    get<{ status: 'running' | 'done'; result: { runId: number; crawled: number; tested: number; exposures: number; target: string; results?: Array<{ url: string; profile: string; status: number; classification: string; note: string }> } | null; error?: string }>('/api/authz/audit'),
 
   // ---- bugs become permanent tests
   exportTest: (runId: number, key?: string, stress?: number) =>

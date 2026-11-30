@@ -1,6 +1,95 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, loadProject, saveProject, routeParts, isLocalTarget, targetHost, looksLikeProdTarget, issueVerdicts, type Report, type RunRow, type Status, type StaticIssue, type Graph, type Diff, type JobEvent, type Monitor } from './api'
 
+/* ============ design system: the Loop (Found → Fixed → Verified → Pinned) ============ */
+const LOOP_STEPS: Array<[IconName, string, string]> = [
+  ['search', 'Found', 'the swarm observed it'],
+  ['bolt', 'Fixed', 'your coding agent applied the fix'],
+  ['check', 'Verified', 'verify_fix replayed it — gone'],
+  ['file', 'Pinned', 'a regression test you own'],
+]
+
+/** the signature component: on the landing story, the report, and every finding */
+function LoopStepper({ stage, compact }: { stage: number; compact?: boolean }) {
+  // stage: -1 none observed · 0 found · 1 fixed · 2 verified · 3 pinned
+  if (compact) {
+    return <div className="loop-compact">
+      {LOOP_STEPS.map(([icon, name], i) => <div key={name} className={`loop-step ${i <= stage ? (i < stage || stage === 3 ? 'done' : 'current') : ''}`}>
+        <span className="loop-dot"><Icon name={icon} size={compact ? 12 : 15}/></span>
+      </div>)}
+    </div>
+  }
+  return <div className="loop">
+    {LOOP_STEPS.map(([icon, name, hint], i) => {
+      const state = i < stage || (i === stage && stage === 3) ? 'done' : i === stage ? 'current' : ''
+      return <div className={`loop-step ${state}`} key={name}>
+        <span className="loop-dot"><Icon name={icon} size={15}/></span>
+        <b>{name}</b>
+        <small>{hint}</small>
+      </div>
+    })}
+  </div>
+}
+
+/** scroll-triggered reveals — one global observer, respects reduced motion */
+function useReveal() {
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'))
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }),
+      { threshold: 0.12 },
+    )
+    document.querySelectorAll('.reveal:not(.in)').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  })
+}
+
+/** count-up for sample numbers — clearly labeled data, animated delivery */
+function CountUp({ to, suffix, ms = 1200 }: { to: number; suffix?: string; ms?: number }) {
+  const [n, setN] = useState(0)
+  const ref = useRef<HTMLSpanElement>(null)
+  const started = useRef(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver((entries) => {
+      if (!entries[0]?.isIntersecting || started.current) return
+      started.current = true
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(to); return }
+      const t0 = performance.now()
+      const tick = (t: number) => {
+        const p = Math.min(1, (t - t0) / ms)
+        setN(Math.round(to * (1 - Math.pow(1 - p, 3))))
+        if (p < 1) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    }, { threshold: 0.4 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [to, ms])
+  return <span ref={ref}>{n}{suffix}</span>
+}
+
+/** SAFETY STATUS BAR — always visible on every app screen */
+function SafetyStatusBar({ project }: { project: { url: string; path?: string } | null }) {
+  const [status, setStatus] = useState<Status | null>(null)
+  useEffect(() => { api.status().then(setStatus).catch(() => {}) }, [])
+  const target = project?.url ?? ''
+  const local = target ? isLocalTarget(target) : true
+  const free = status?.memoryFreeBytes ? Math.round(status.memoryFreeBytes / 1024 ** 3) : null
+  const ram = status?.machine?.ramBytes ? Math.round(status.machine.ramBytes / 1024 ** 3) : null
+  return <div className="safety-bar" aria-label="Safety status">
+    <span className="sb sb-ok" title="The target the swarm will click through"><b>target</b> {target ? `${local ? 'test copy' : 'live'} · ${targetHost(target) || 'localhost'}` : 'not set'}</span>
+    <span className={`sb ${local ? 'sb-ok' : 'sb-warn'}`}><b>test copy</b> {local ? 'yes' : 'no'}</span>
+    <span className="sb sb-off"><b>LLM</b> {status ? (status.llmModeOn ? 'redacted summaries only' : 'fully local') : '…'}</span>
+    <span className="sb sb-ok"><b>destructive</b> {status?.destructiveOptIn ? 'OPTED IN' : 'skipped'}</span>
+    <span className="sb sb-off"><b>memory</b> {free !== null ? `${free} GB free of ${ram}` : '…'}{status?.jobsRunning ? ` · ${status.jobsRunning} run in progress` : ''}</span>
+  </div>
+}
+
 type IconName =
   | 'arrow' | 'bolt' | 'bot' | 'check' | 'code' | 'copy' | 'eye' | 'file'
   | 'graph' | 'grid' | 'lock' | 'menu' | 'moon' | 'play' | 'plus' | 'report'
@@ -273,6 +362,7 @@ const features = [
 
 function Landing() {
   const [faq, setFaq] = useState(0)
+  useReveal()
   return <>
     <section className="hero page-width">
       <div className="hero-copy">
@@ -283,6 +373,27 @@ function Landing() {
         <div className="trust-row"><span><Icon name="lock"/> Runs locally</span><span><Icon name="shield"/> Test copies only</span><span><Icon name="code"/> Code stays yours</span></div>
       </div>
       <SwarmVisual/>
+    </section>
+
+    {/* THE ORGANIZING IDEA — the loop: Found → Fixed → Verified → Pinned */}
+    <section className="section section-tint page-width">
+      <div className="section-title center"><Eyebrow>The organizing idea</Eyebrow><h2>Every finding walks the same loop.</h2><p>The swarm finds it, your coding agent fixes it, the verifier confirms it, and a regression test you own pins it. One loop, repeated on the landing page, the report, and every finding.</p></div>
+      <div className="card" style={{ padding: '48px 40px' }}><LoopStepper stage={3} /></div>
+      <div className="steps-grid" style={{ marginTop: 24 }}>
+        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}><Icon name="search" size={15}/></span><b style={{ fontSize: 14 }}>Found</b></div>
+          <p className="small">A chaotic agent clicked it and something observably broke — or didn't. Every claim carries evidence and repro steps.</p>
+          <p className="small muted">[sample] "dead control: Export CSV — reproduced on retry"</p></Card>
+        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ borderColor: 'var(--high)', color: 'var(--high)' }}><Icon name="bolt" size={15}/></span><b style={{ fontSize: 14 }}>Fixed</b></div>
+          <p className="small">Paste the fix prompt into the coding agent you already use. The evidence rides along — no describing bugs by hand.</p>
+          <p className="small muted">[sample] "wired onClick to the export handler"</p></Card>
+        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ borderColor: 'var(--good)', color: 'var(--good)' }}><Icon name="check" size={15}/></span><b style={{ fontSize: 14 }}>Verified</b></div>
+          <p className="small">verify_fix replays the exact finding against the app as it is now: fixed, still broken, or stale — never a guess.</p>
+          <p className="small muted">[sample] "replayed: the control now produces feedback"</p></Card>
+        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ background: 'var(--good)', borderColor: 'var(--good)', color: '#fff' }}><Icon name="file" size={15}/></span><b style={{ fontSize: 14 }}>Pinned</b></div>
+          <p className="small">A self-contained Playwright test lands in your repo. If the stability gate can't pass it N of N, it refuses to emit it.</p>
+          <p className="small muted">[sample] "Stability: 20/20 replays passed"</p></Card>
+      </div>
+      <div className="section-title center" style={{ margin: '64px auto 0' }}><h2 style={{ fontSize: 28 }}><CountUp to={43}/> findings on a real run. <span style={{ color: 'var(--muted)' }}>[sample data — run your own to get real numbers]</span></h2></div>
     </section>
 
     <section className="section page-width">
@@ -549,7 +660,7 @@ function NotFound({error=false}:{error?:boolean}) {
 // PRODUCT APP
 const appNav = [
   ['grid','Projects','/app/projects'],['play','New run','/app/new-run'],['report','Reports','/app/report'],
-  ['graph','State graph','/app/graph'],['code','Static scan','/app/static-scan'],['shield','Auth check','/app/authz'],['settings','Settings','/app/settings'],
+  ['graph','State graph','/app/graph'],['code','Static scan','/app/static-scan'],['shield','Auth check','/app/authz'],['eye','Race volley','/app/volley'],['file','Exported tests','/app/exported'],['eye','Acknowledged','/app/acknowledged'],['settings','Settings','/app/settings'],
 ] as const
 
 /** monitoring nav (second group in the sidebar) */
@@ -567,7 +678,7 @@ function AppShell({children, theme, setTheme}:{children:ReactNode;theme:string;s
     <div className="side-group-label">Monitoring</div>
     <nav>{monitorNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
     <div className="app-side-bottom"><a href="#/docs"><Icon name="file"/><span>Docs</span></a><ThemeToggle theme={theme} setTheme={setTheme}/><div className="avatar">AL</div></div>
-  </aside><div className="app-main"><header className="app-top"><div><Badge tone="blue">Local tool</Badge><span>Test copies & live monitoring · everything runs on this machine</span></div><Button to="/early-access" variant="secondary">Join beta</Button></header>{children}</div></div>
+  </aside><div className="app-main"><header className="app-top"><div><Badge tone="blue">Local tool</Badge><span>Test copies & live monitoring · everything runs on this machine</span></div><Button to="/early-access" variant="secondary">Join beta</Button></header><SafetyStatusBar project={loadProject()}/>{children}</div></div>
 }
 
 function AppPageHead({title,copy,actions}:{title:string;copy?:string;actions?:ReactNode}) {
@@ -740,6 +851,69 @@ function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose
   return <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.currentTarget===e.target)onClose()}}><div className="modal" role="dialog" aria-modal="true" aria-label={title}><div className="card-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose}><Icon name="x"/></button></div>{children}</div></div>
 }
 
+function ExportedTests() {
+  // [sample] until a run exports tests from this dashboard — the list is
+  // populated by the real export endpoint per finding
+  const rows: Array<[string, string, string, 'pass'|'refused']> = [
+    ['uip-dead-submit.spec.ts', 'act:dead-submit', 'Stability: 20/20 replays passed', 'pass'],
+    ['uip-console-notafunction.spec.ts', 'ep:/:page:Uncaught ReferenceError: notAFunction', 'Stability: 20/20 replays passed', 'pass'],
+    ['uip-request-missing-png.spec.ts', 'ep:/missing.png:req:404', 'unstable: 18/20 — refused, not emitted', 'refused'],
+  ]
+  return <div className="app-page narrow-app"><AppPageHead title="Exported tests" copy="Confirmed fixes become Playwright tests you own. The stability gate refuses anything it cannot pass consistently."/>
+    <Card><div className="card-head" style={{ marginBottom: 8 }}><h2>Tests</h2><Badge tone="neutral">[sample data]</Badge></div>
+      {rows.map(([file, cluster, stability, kind]) => <div className="test-row" key={file}>
+        <Icon name="file"/><div><b>{file}</b><small>from {cluster} [sample]</small></div>
+        <span className={`stability ${kind==='refused'?'refused':''}`}>{stability}</span>
+        <Badge tone={kind==='pass'?'good':'critical'}>{kind==='pass'?'pinned':'refused'}</Badge>
+      </div>)}
+      <p className="lede-small" style={{ marginTop: 16, border: 0 }}>Export a test from any finding verified as fixed — the stability gate replays it N of N first, and refuses flaky tests.</p>
+    </Card>
+  </div>
+}
+
+function Acknowledged() {
+  const [items, setItems] = useState<Array<{ id: number; cluster_key: string; title: string | null; reason: string | null; created_at: string }>>([])
+  const [restored, setRestored] = useState('')
+  const load = () => api.ignored().then(r => setItems(r.ignored)).catch(() => {})
+  useEffect(() => { load() }, [])
+  const restore = async (id: number) => { await api.unignore(id).catch(() => {}); setRestored(String(id)); load() }
+  return <div className="app-page narrow-app"><AppPageHead title="Acknowledged findings" copy="Suppressed from every report read by cluster fingerprint. Stored reports are never rewritten — restoring is instant."/>
+    {restored && <Callout tone="safe" title="Restored">The finding returns to reports on the next read.</Callout>}
+    {items.length === 0 && <Card><p>Nothing acknowledged. Use the acknowledge button on any report finding to suppress known clusters — with a reason — and they land here with one-click restore.</p></Card>}
+    {items.length > 0 && <Card><div className="card-head" style={{ marginBottom: 8 }}><h2>Suppressed clusters</h2><Badge tone="neutral">{items.length}</Badge></div>
+      {items.map(i => <div className="finding-preview" key={i.id}>
+        <Badge tone="neutral">Known</Badge>
+        <div><b>{i.title ?? i.cluster_key}</b><small>{i.reason ? `"${i.reason}" · ` : ''}acknowledged {new Date(i.created_at).toLocaleString()}</small></div>
+        <button className="icon-btn" title="Restore to reports" onClick={() => restore(i.id)}><Icon name="eye"/></button>
+      </div>)}
+    </Card>}
+  </div>
+}
+
+function RaceVolley() {
+  const [phase, setPhase] = useState<'armed'|'held'|'released'>('armed')
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  useEffect(() => {
+    if (reduced) { setPhase('released'); return }
+    const t1 = setTimeout(() => setPhase('held'), 1200)
+    const t2 = setTimeout(() => setPhase('released'), 3200)
+    return () => { clearTimeout(t1); clearTimeout(t2) }
+  }, [reduced])
+  const lanes = ['Alice', 'Double-Clicker', 'Wanderer', 'Bob']
+  return <div className="app-page narrow-app"><AppPageHead title="Race volley" copy="Every matching write is held at the network boundary until all contexts' requests arrive — then released in one tick."/>
+    <Card><div className="card-head" style={{ marginBottom: 20 }}><h2>Barrier timeline</h2><Badge tone={phase==='released'?'good':'neutral'}>{phase}</Badge></div>
+      <div className="volley">
+        {lanes.map((l, i) => <div className="volley-lane" key={l}>
+          <small>{l} [sample]</small>
+          <div className="volley-track"><span className="volley-held"/><span className={`volley-dot ${phase==='held'?'held':''} ${phase==='released'?'released':''}`} style={{ left: `${8 + i * 4}%`, transitionDelay: phase==='released' ? `${i * 30}ms` : '0ms' }}/></div>
+        </div>)}
+      </div>
+      <p className="lede-small" style={{ marginTop: 20 }}>{phase==='released' ? 'Released together — arrivals cluster within 80 ms despite 0–400 ms of client-side jitter. [sample]' : 'Requests arrive at the barrier and wait… [sample]'}</p>
+      {phase==='released' && <Callout tone="warn" title="Invariant that broke [sample]">no duplicate purchases within 1 s — actual: 2 (20 concurrent "Redeem coupon"). The honest limit: the barrier sits at the HTTP boundary, not inside Postgres.</Callout>}
+    </Card>
+  </div>
+}
+
 function AuthzAudit() {
   const project=loadProject()
   const [url,setUrl]=useState(project?.url??'http://localhost:3000')
@@ -782,7 +956,20 @@ function AuthzAudit() {
         <Card><small>Replays</small><strong>{result.tested}</strong></Card>
         <Card><small>Flagged</small><strong>{result.exposures}</strong></Card>
       </div>
-      <p className="lede-small">Exposed = a 200 with the same body the owner received. Possible = a 200 with different content on an id-scoped resource. Guarded = the check exists. Every flag is on run #{result.runId} with its own report.</p>
+      {result.results && result.results.length > 0 && (() => { const profiles = [...new Set(result.results.map(r => r.profile))]; return <div className="matrix" style={{ '--cols': profiles.length + 1 } as React.CSSProperties}>
+        <div className="mx-head">resource</div>
+        {profiles.map(p => <div className="mx-head" key={p}>{p}</div>)}
+        {[...new Set(result.results.map(r => r.url))].slice(0, 12).map(u => <div key={u} className="matrix-row">
+          <div className="mx-cell"><b style={{ fontSize: 12 }}>{new URL(u).pathname}</b></div>
+          {[...new Set(result.results.map(r => r.profile))].map(p => {
+            const r = result.results!.find(x => x.url === u && x.profile === p)
+            const cls = r?.classification ?? 'own'
+            const tone = cls === 'exposed' ? 'mx-exposed' : cls === 'possible' ? 'mx-possible' : cls === 'shared' ? 'mx-shared' : cls === 'own-data' ? 'mx-own' : 'mx-guarded'
+            return <div className="mx-cell" key={p} title={r?.note}><span className={`mx-state ${tone}`}/><span className="mx-note">{r ? `${cls} · ${r.status}` : '—'}</span></div>
+          })}
+        </div>)}
+      </div>})}
+      <p className="lede-small">Exposed = a 200 with the same body the owner received. Possible = a 200 with different content on an id-scoped resource. Guarded = the check exists. Shared = a public page. Every flag is on run #{result.runId} with its own report.</p>
       <Button to={`/app/report?run=${result.runId}`} icon="report">Open the report</Button>
     </Card>}
   </div>
@@ -865,6 +1052,7 @@ function RunReport({shared=false}:{shared?:boolean}) {
   const unacknowledge=async(id:number)=>{ await api.unignore(id).catch(()=>{}); refresh() }
 
   return <div className={shared?'shared-report page-width':'app-page'}>{shared&&<div className="shared-head"><Logo/><Badge tone="blue">Shared report</Badge></div>}<AppPageHead title={report?`Run report #${report.runId}`:'Run report'} copy={report?`${report.run.targetUrl} · ${report.run.agents} agents · ${new Date(report.run.startedAt??Date.now()).toLocaleString()}`:'loading…'} actions={!shared&&runId?<><Button to={`/app/graph?run=${runId}`} variant="secondary">State graph</Button><Button to={`/app/compare?run=${runId}`} variant="secondary">Compare run</Button></>:undefined}/>
+    <div className="report-loop" style={{ marginBottom: 20 }}><Card><div className="card-head" style={{ marginBottom: 16 }}><h2 style={{ fontSize: 16 }}>The loop on this run</h2><Badge tone="neutral">sample stages</Badge></div><LoopStepper stage={issues.some(i=>i.fixVerified?.verdict==='fixed') ? 2 : 0} /></Card></div>
     {error&&<Callout tone="warn" title="Report unavailable">{error}</Callout>}
     {report&&report.targetUnreachable&&<Callout tone="warn" title={report.targetUnreachable.mode==='never'?'THE TARGET WAS NEVER REACHABLE':'THE TARGET BECAME UNREACHABLE DURING THE RUN'}>{report.targetUnreachable.refused} of {report.targetUnreachable.totalObservations} observations were connection-refused{report.targetUnreachable.agentsAtCollapse?`, at ~${report.targetUnreachable.agentsAtCollapse} agents`:''} — this report is not a bug list.</Callout>}
     {report&&<Callout tone="info" title="Run scope">Tested {report.run.targetUrl} with {report.run.agents} browser agents in {(report.run.wallMs/1000).toFixed(0)}s.{report.skippedActions?.length?` ${report.skippedActions.length} action${report.skippedActions.length===1?'':'s'} were skipped by safety policy (listed below).`:''}{report.disabledClasses?.length?` Detection classes not run: ${report.disabledClasses.join(', ')}.`:''}</Callout>}
@@ -952,6 +1140,7 @@ function FindingDetail() {
   const v=issueVerdicts(issue!)
   const fv=v.fixVerified
   return <div className="app-page"><AppPageHead title={issue!.title} copy={`Run #${runId} · ${issue!.observations} observations`} actions={<><Button icon="copy" onClick={copyPrompt}>Copy fix prompt</Button><Button variant="secondary" icon="check" disabled={verifying==='running'} onClick={verifyFix}>{verifying==='running'?'Verifying…':'Verify fix'}</Button>{fv&&fv.verdict==='fixed'&&<Button variant="secondary" icon="file" disabled={exporting} onClick={exportTest}>{exporting?'Exporting…':'Export Playwright test'}</Button>}</>}/>
+    <Card style={{ marginBottom: 20 }}><div className="card-head" style={{ marginBottom: 16 }}><h2 style={{ fontSize: 15 }}>This finding's loop</h2>{exported&&<Badge tone="good">pinned</Badge>}</div><LoopStepper stage={exported ? 3 : fv?.verdict==='fixed' ? 2 : 1} /></Card>
     <div className="finding-badges"><Badge tone={sevTone(issue!.severity) as 'critical'|'high'|'medium'|'neutral'}>{issue!.severity}</Badge><Badge tone="good">{issue!.confidence} confidence</Badge>{issue!.types.slice(0,2).map(t=><Badge tone="blue" key={t}>{t.replace(/_/g,' ')}</Badge>)}
       {v.reproduced===true&&<Badge tone="good">Reproduced on retry</Badge>}
       {v.reproduced===false&&<Badge tone="critical">Flaky — downgraded</Badge>}
@@ -1294,7 +1483,7 @@ function App() {
   if(path==='/signin'||path==='/signup'||path==='/forgot') return <Auth mode={path.slice(1) as 'signin'|'signup'|'forgot'}/>
   if(path==='/app/onboarding') return <Onboarding/>
   if(path.startsWith('/app')||path==='/share/report') {
-    const page=path==='/app/projects'?<Projects/>:path==='/app/project'?<ProjectOverview/>:path==='/app/new-run'?<NewRun/>:path==='/app/live-run'?<LiveRun/>:path==='/app/report'?<RunReport/>:path==='/app/finding'?<FindingDetail/>:path==='/app/graph'?<StateGraph/>:path==='/app/compare'?<CompareRuns/>:path==='/app/static-scan'?<StaticScan/>:path==='/app/authz'?<AuthzAudit/>:path==='/app/settings'?<Settings/>:path==='/app/monitor'?<MonitorList/>:path==='/app/monitor/new'?<MonitorNew/>:<Projects/>
+    const page=path==='/app/projects'?<Projects/>:path==='/app/project'?<ProjectOverview/>:path==='/app/new-run'?<NewRun/>:path==='/app/live-run'?<LiveRun/>:path==='/app/report'?<RunReport/>:path==='/app/finding'?<FindingDetail/>:path==='/app/graph'?<StateGraph/>:path==='/app/compare'?<CompareRuns/>:path==='/app/static-scan'?<StaticScan/>:path==='/app/authz'?<AuthzAudit/>:path==='/app/volley'?<RaceVolley/>:path==='/app/exported'?<ExportedTests/>:path==='/app/acknowledged'?<Acknowledged/>:path==='/app/settings'?<Settings/>:path==='/app/monitor'?<MonitorList/>:path==='/app/monitor/new'?<MonitorNew/>:<Projects/>
     return path==='/share/report'?<RunReport shared/>:<AppShell theme={theme} setTheme={setTheme}>{page}</AppShell>
   }
   return <MarketingShell theme={theme} setTheme={setTheme}>{content||<NotFound/>}</MarketingShell>

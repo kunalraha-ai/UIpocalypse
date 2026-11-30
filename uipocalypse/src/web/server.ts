@@ -374,6 +374,10 @@ export async function startWebServer(opts: {
               llmMode: llmModeLine(llms.planner),
               llmModeOn: llms.planner.configured,
               machine: { cpu: os.cpus()[0]?.model ?? 'unknown', cores: os.cpus().length, ramBytes: os.totalmem() },
+              memoryFreeBytes: os.freemem(),
+              destructiveOptIn: config.destructiveOptIn,
+              externalOptIn: config.externalOptIn,
+              jobsRunning: [...jobs.values()].filter((j) => j.status === 'running').length,
               workspace: workspace.root,
             });
           }
