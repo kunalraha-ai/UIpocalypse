@@ -402,27 +402,31 @@ ol li{margin:12px 0}
 /* ============================================================
    PRODUCT APP — refined, calm, high-density without clutter
    ============================================================ */
-.app-shell{min-height:100vh;display:grid;grid-template-columns:var(--side-w,256px) 1fr}
-.app-side{position:fixed;z-index:20;inset:0 auto 0 0;width:var(--side-w,256px);background:var(--surface-2);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px;transition:width var(--t) var(--ease)}
+.app-shell{min-height:100vh;display:grid;grid-template-columns:var(--side-w,64px) 1fr}
+.app-side{position:fixed;z-index:20;inset:0 auto 0 0;width:var(--side-w,64px);background:var(--surface-2);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 8px;transition:width var(--t) var(--ease);overflow:hidden}
 .app-shell.side-open{--side-w:256px}
+.app-shell.side-open .app-side{padding:16px 12px}
 .app-side nav{display:flex;flex-direction:column;width:100%;gap:2px;align-items:stretch}
-.app-side nav a,.app-side-bottom>a{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:8px;color:var(--ink-2);font-size:13px;font-weight:400;position:relative;transition:all var(--t-fast) var(--ease);border-left:2px solid transparent}
+.app-side nav a,.app-side-bottom>a{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:8px;color:var(--ink-2);font-size:13px;font-weight:400;position:relative;transition:all var(--t-fast) var(--ease);border-left:2px solid transparent;overflow:hidden}
+.app-side nav a svg,.app-side-bottom>a svg{flex:none;width:18px;height:18px}
+.app-shell:not(.side-open) .app-side nav a,.app-shell:not(.side-open) .app-side-bottom>a{justify-content:center;padding:0}
 .app-side nav a:hover{color:var(--ink);background:var(--surface-3)}
 .app-side nav a.active{color:var(--accent);background:var(--accent-soft);font-weight:500;border-left-color:var(--accent)}
+.app-shell:not(.side-open) .app-side nav a.active{border-left-color:transparent}
 .app-side nav a svg,.app-side-bottom>a svg{opacity:.75}
 .app-side nav a.active svg{opacity:1}
-.app-side nav span,.app-side-bottom a span{display:none;position:absolute;left:56px;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:12px;white-space:nowrap;box-shadow:var(--shadow)}
+.app-side nav span,.app-side-bottom a span{display:none;position:absolute;left:52px;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:6px;font-size:12px;white-space:nowrap;box-shadow:var(--shadow);z-index:10}
 .app-side nav a:hover span,.app-side-bottom a:hover span{display:block}
-.app-shell.side-open .app-side nav a,.app-shell.side-open .app-side-bottom>a{width:auto}
-.app-shell.side-open .app-side nav span,.app-shell.side-open .app-side-bottom a span{display:block;position:static;background:transparent;padding:0;color:inherit;font-size:13px;font-weight:inherit;box-shadow:none}
-.app-shell.side-open .app-side nav a:hover span{color:inherit}
+.app-shell.side-open .app-side nav a,.app-shell.side-open .app-side-bottom>a{justify-content:flex-start;width:auto;padding:0 12px}
+.app-shell.side-open .app-side nav span,.app-shell.side-open .app-side-bottom a span{display:block;position:static;background:transparent;padding:0;color:inherit;font-size:13px;font-weight:inherit;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app-side-bottom{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px}
 .avatar{width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:500 12px 'Geist Mono'}
 .side-toggle{width:32px;height:32px;border-radius:8px;border:none;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;margin-left:auto;transition:color var(--t-fast) var(--ease),background var(--t-fast) var(--ease);flex:none}
 .side-toggle:hover{color:var(--ink);background:var(--surface-3)}
 .side-toggle svg{transition:transform var(--t) var(--ease)}
 .app-side .logo-row{display:flex;align-items:center;width:100%;padding:0 4px;margin-bottom:8px;flex:none}
-.side-group-label{width:100%;padding:12px 12px 6px;font:500 10px 'Geist Mono';letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.side-group-label{width:100%;padding:12px 12px 6px;font:500 10px 'Geist Mono';letter-spacing:.12em;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.app-shell:not(.side-open) .side-group-label{opacity:0;height:0;padding-top:0;padding-bottom:0;margin:0;pointer-events:none}
 .app-main{grid-column:2;min-width:0}
 .app-top{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(16px);position:sticky;top:0;z-index:15}
 .app-top>div{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
@@ -903,7 +907,7 @@ textarea{min-height:96px;resize:vertical;font-family:'Geist Mono';font-size:12px
   .app-side nav a,.app-side-bottom>a{width:44px;height:44px;padding:0;display:grid;place-items:center}
   .app-side nav span,.app-side-bottom a span{display:none!important}
   .side-toggle,.side-group-label{display:none}
-  .app-shell.side-open{--side-w:236px}
+  .app-shell.side-open{--side-w:64px}
   .app-main{padding-bottom:64px}
   .app-page{padding:24px 16px}
   .app-page-head{flex-direction:column;align-items:flex-start}
