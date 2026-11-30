@@ -414,6 +414,54 @@ function MiniViz({ kind }: { kind: string }) {
   return null
 }
 
+/** The loop as a pinned scroll-story: the stepper stays on screen and walks
+ *  Found → Fixed → Verified → Pinned as the page scrolls; each stage swaps
+ *  its own visual. Reduced motion falls back to the static four-up story. */
+function LoopStory() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [stage, setStage] = useState(0)
+  const [staticMode, setStaticMode] = useState(false)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setStaticMode(true); return }
+    const onScroll = () => {
+      const el = ref.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const total = r.height - window.innerHeight
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, total)))
+      setStage(Math.min(3, Math.floor(p * 4)))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  const stages: Array<[IconName, string, string, string, 'crit'|'high'|'good'|'neutral']> = [
+    ['search', 'Found', 'A chaotic agent clicked "Export CSV" and nothing happened.', 'dead control: "Export CSV" — reproduced on retry · [sample evidence]', 'critical'],
+    ['bolt', 'Fixed', 'You paste the fix prompt into your coding agent. The evidence rides along.', 'wired onClick to the export handler · [sample diff]', 'high'],
+    ['check', 'Verified', 'verify_fix replays the exact finding against the app as it is now.', 'replayed: the control now produces feedback — the fix works · [sample verdict]', 'good'],
+    ['file', 'Pinned', 'A self-contained Playwright test lands in your repo. You own it.', 'Stability: 20/20 replays passed · [sample gate]', 'good'],
+  ]
+  const [icon, name, headline, sample, tone] = stages[staticMode ? 3 : stage]
+  return <section className="loop-story" ref={ref} aria-label="The loop: Found, Fixed, Verified, Pinned">
+    <div className="loop-story-pin">
+      <div className="loop-story-head"><Eyebrow>The organizing idea</Eyebrow><h2>Every finding walks the same loop.</h2></div>
+      <div className="card loop-story-card" style={{ padding: '40px 36px' }}>
+        <LoopStepper stage={staticMode ? 3 : stage} />
+        <div key={staticMode ? 'static' : stage} className="loop-story-stage">
+          <div className="loop-story-stage-icon"><Icon name={icon} size={28}/></div>
+          <div>
+            <h3 style={{ margin: '0 0 8px' }}>{name}</h3>
+            <p style={{ margin: 0 }}>{headline}</p>
+          </div>
+        </div>
+        <div className="loop-story-sample"><Badge tone={tone}>{sample}</Badge></div>
+      </div>
+      {!staticMode && <p className="loop-story-hint">scroll to walk the loop</p>}
+      {staticMode && <div className="loop-story-static">{stages.map(([ic, nm, h, s, t]) => <div key={nm} className="loop-story-static-row"><span className="loop-dot"><Icon name={ic} size={13}/></span><div><b>{nm}</b><small>{h}</small></div><Badge tone={t}>{s}</Badge></div>)}</div>}
+    </div>
+  </section>
+}
+
 function Landing() {
   const [faq, setFaq] = useState(0)
   useReveal()
@@ -429,26 +477,8 @@ function Landing() {
       <SwarmVisual/>
     </section>
 
-    {/* THE ORGANIZING IDEA — the loop: Found → Fixed → Verified → Pinned */}
-    <section className="section section-tint page-width">
-      <div className="section-title center"><Eyebrow>The organizing idea</Eyebrow><h2>Every finding walks the same loop.</h2><p>The swarm finds it, your coding agent fixes it, the verifier confirms it, and a regression test you own pins it. One loop, repeated on the landing page, the report, and every finding.</p></div>
-      <div className="card" style={{ padding: '48px 40px' }}><LoopStepper stage={3} /></div>
-      <div className="steps-grid" style={{ marginTop: 24 }}>
-        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}><Icon name="search" size={15}/></span><b style={{ fontSize: 14 }}>Found</b></div>
-          <p className="small">A chaotic agent clicked it and something observably broke — or didn't. Every claim carries evidence and repro steps.</p>
-          <p className="small muted">[sample] "dead control: Export CSV — reproduced on retry"</p></Card>
-        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ borderColor: 'var(--high)', color: 'var(--high)' }}><Icon name="bolt" size={15}/></span><b style={{ fontSize: 14 }}>Fixed</b></div>
-          <p className="small">Paste the fix prompt into the coding agent you already use. The evidence rides along — no describing bugs by hand.</p>
-          <p className="small muted">[sample] "wired onClick to the export handler"</p></Card>
-        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ borderColor: 'var(--good)', color: 'var(--good)' }}><Icon name="check" size={15}/></span><b style={{ fontSize: 14 }}>Verified</b></div>
-          <p className="small">verify_fix replays the exact finding against the app as it is now: fixed, still broken, or stale — never a guess.</p>
-          <p className="small muted">[sample] "replayed: the control now produces feedback"</p></Card>
-        <Card interactive className="reveal"><div className="card-head" style={{ marginBottom: 12 }}><span className="loop-dot" style={{ background: 'var(--good)', borderColor: 'var(--good)', color: '#fff' }}><Icon name="file" size={15}/></span><b style={{ fontSize: 14 }}>Pinned</b></div>
-          <p className="small">A self-contained Playwright test lands in your repo. If the stability gate can't pass it N of N, it refuses to emit it.</p>
-          <p className="small muted">[sample] "Stability: 20/20 replays passed"</p></Card>
-      </div>
-      <div className="section-title center" style={{ margin: '64px auto 0' }}><h2 style={{ fontSize: 28 }}><CountUp to={43}/> findings on a real run. <span style={{ color: 'var(--muted)' }}>[sample data — run your own to get real numbers]</span></h2></div>
-    </section>
+    {/* THE ORGANIZING IDEA — the loop as a pinned scroll-story: Found → Fixed → Verified → Pinned */}
+    <LoopStory/>
 
     <section className="section page-width">
       <div className="two-col-content">
@@ -665,8 +695,19 @@ function Callout({tone,title,children}:{tone:'info'|'warn'|'safe'|'neutral';titl
 const docNav = ['Quickstart','Make a safe test copy','What leaves your machine','MCP configuration','Scope and limits','FAQ']
 function Docs({article='Quickstart'}:{article?:string}) {
   const slug=(x:string)=>x.toLowerCase().replaceAll(' ','-')
+  const [query,setQuery]=useState('')
+  const inputRef=useRef<HTMLInputElement>(null)
+  const filtered=docNav.filter(x=>x.toLowerCase().includes(query.toLowerCase()))
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();inputRef.current?.focus()}
+    }
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  },[])
   return <div className="docs-layout page-width">
-    <aside className="docs-side"><a href="#/docs" className="docs-title"><Icon name="file"/> Documentation</a><label className="search-box"><Icon name="search"/><input aria-label="Search docs" placeholder="Search docs…"/><kbd>⌘K</kbd></label><nav>{docNav.map(x=><a className={x===article?'active':''} href={`#/docs/${slug(x)}`} key={x}>{x}</a>)}</nav><Callout tone="safe" title="Local by design">Your app code stays on your machine.</Callout></aside>
+    <aside className="docs-side"><a href="#/docs" className="docs-title"><Icon name="file"/> Documentation</a><label className="search-box"><Icon name="search"/><input ref={inputRef} aria-label="Search docs" placeholder="Search docs…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘K</kbd></label>
+    <nav>{filtered.map(x=><a className={x===article?'active':''} href={`#/docs/${slug(x)}`} key={x}>{x}</a>)}{filtered.length===0&&<span className="docs-no-results">No matches for "{query}"</span>}</nav><Callout tone="safe" title="Local by design">Your app code stays on your machine.</Callout></aside>
     <article className="doc-article"><div className="breadcrumbs">Docs / Getting started</div><h1>{article}</h1>
       {article==='Quickstart' ? <><p className="lede">Install UIpocalypse, prepare a disposable test copy, and launch a guarded first swarm.</p><Callout tone="warn" title="Do not point this at production">Use a local test copy with disposable data. UIpocalypse intentionally stresses actions and state.</Callout><h2>1. Install the local runner</h2><CodeBlock code="npx uipocalypse@beta init"/><h2>2. Start a disposable copy</h2><p>Use a separate database and test credentials. Confirm that payment, email, webhook, and deletion actions are disabled.</p><CodeBlock code={`# Example only\nTEST_MODE=true\nDATABASE_URL=postgres://localhost/myapp_chaos\nnpm run dev`}/><h2>3. Review, then run</h2><CodeBlock code="uipocalypse run http://localhost:3000 --review-plan"/><Callout tone="info" title="Next step">The runner will show the planned hosts, skipped actions, personas, and time budget before any bot opens a browser.</Callout></> :
       <DocArticleContent title={article}/>}
@@ -815,6 +856,12 @@ function NewRun() {
   const [url,setUrl]=useState(project?.url??'')
   const [agents,setAgents]=useState(30)
   const [budget,setBudget]=useState(60)
+  const [status,setStatus]=useState<Status|null>(null)
+  useEffect(()=>{ api.status().then(setStatus).catch(()=>{}) },[])
+  const freeGb = status?.memoryFreeBytes ? status.memoryFreeBytes / 1024 ** 3 : null
+  // each agent holds a real page; heavy pages cost ~0.5 GB — the safe ceiling
+  // is what fits, never more than the 100-agent cap
+  const suggested = freeGb !== null ? Math.max(1, Math.min(100, Math.floor(freeGb / 0.5))) : null
   const [risky,setRisky]=useState(false)
   const [external,setExternal]=useState(false)
   const [idem,setIdem]=useState(false)
@@ -842,9 +889,7 @@ function NewRun() {
   const [modal,setModal]=useState(false)
   const [error,setError]=useState('')
   const [launching,setLaunching]=useState(false)
-  const [status,setStatus]=useState<Status|null>(null)
   const [owned,setOwned]=useState(false)
-  useEffect(()=>{ api.status().then(setStatus).catch(()=>{}) },[])
 
   const live=!isLocalTarget(url)&&targetHost(url)!==''
   const prod=live&&looksLikeProdTarget(url)
@@ -868,7 +913,11 @@ function NewRun() {
           <label className="checkbox" style={{marginTop:12}}><input type="checkbox" checked={owned} onChange={e=>setOwned(e.target.checked)}/><span>I own this target (or have permission to test it), and I understand the swarm will click through it{prod?' — including this production site':''}.</span></label>
         </Callout>}
       </Card>
-      <Card><h2>Run shape</h2><label className="range-label"><span>Browser agents <b>{agents}</b></span><input type="range" min="1" max="100" value={agents} onChange={e=>setAgents(+e.target.value)}/></label><label className="field"><span>Time budget</span><select value={budget} onChange={e=>setBudget(+e.target.value)}><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option><option value={300}>5 minutes</option></select></label></Card>
+      <Card><h2>Run shape</h2>
+        <label className="range-label"><span>Browser agents <b>{agents}</b>{suggested && agents === suggested && <small style={{ color: 'var(--good)' }}> · auto-sized to memory</small>}</span><input type="range" min="1" max="100" value={agents} onChange={e=>setAgents(+e.target.value)}/></label>
+        {suggested && <p className="small muted" style={{ marginTop: -12 }}>Each agent holds a real browser page — heavy pages can cost ~0.5&nbsp;GB. With {freeGb} GB free, <b>{suggested} agents</b> is the safe ceiling on this machine. {agents > suggested && <b style={{ color: 'var(--high)' }}>Above it, the machine may run out of memory mid-run.</b>}</p>}
+        {suggested && agents !== suggested && <div className="button-row" style={{ marginTop: 8 }}><Button variant="secondary" onClick={()=>setAgents(suggested)}>Use {suggested} (auto)</Button></div>}
+        <label className="field" style={{ marginTop: 16 }}><span>Time budget</span><select value={budget} onChange={e=>setBudget(+e.target.value)}><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option><option value={300}>5 minutes</option></select></label></Card>
       <Card><h2>Safe database</h2>
         <p className="lede-small">Clone your local Postgres into a throwaway copy. Restart the app against it, and this run tests in write mode — duplicate writes, race damage and destructive clicks all land in the copy.</p>
         <label className="field"><span>App's local Postgres connection string</span><input value={dbSource} onChange={e=>setDbSource(e.target.value)} placeholder="postgres://user:pass@localhost:5432/mydb"/></label>
@@ -1152,8 +1201,13 @@ function LiveRun() {
   const activeIdx=phases.findIndex(p=>phaseEvents.includes(p))
   const started=events[0]?.at
   const [now,setNow]=useState(Date.now())
+  const [liveStatus,setLiveStatus]=useState<Status|null>(null)
+  const [stopping,setStopping]=useState(false)
   useEffect(()=>{ const t=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(t) },[])
+  useEffect(()=>{ const t=setInterval(()=>{ api.status().then(setLiveStatus).catch(()=>{}) },5000); api.status().then(setLiveStatus).catch(()=>{}); return ()=>clearInterval(t) },[])
   const elapsed=started?Math.max(0,Math.round((now-started)/1000)):0
+  const stopRun=async()=>{ if(!jobId) return; setStopping(true); try{ await api.stopJob(jobId) }catch{} }
+  const freePct=liveStatus?.memoryFreeBytes && liveStatus.machine ? Math.round((liveStatus.memoryFreeBytes/liveStatus.machine.ramBytes)*100) : null
   const swarmEv=events.find(e=>e.type==='swarm') as {steps?:number; verification?:{attempted:number;reproduced:number;flaky:number;unverifiable:number}}|undefined
   const feedEvents=events.filter(e=>e.type==='findings').slice(-1).flatMap(e=>(e as unknown as {findings:Array<{id:number;type:string;severity:string;evidence:Record<string,unknown>}>}).findings).slice(0,6)
 
@@ -1163,6 +1217,10 @@ function LiveRun() {
     {error&&<Callout tone="warn" title="Run failed">{error}</Callout>}
     <div className="phase-bar">{phases.map((p,i)=><div className={status==='done'||i<activeIdx?'done':i===activeIdx?'active':''} key={p}><span>{phaseEvents.includes(p)?<Icon name="check"/>:i+1}</span><b>{p}</b><i/></div>)}</div>
     <div className="metric-grid four"><Metric label="Phase" value={activeIdx>=0?phases[activeIdx]!:'…'}/><Metric label="Steps executed" value={swarmEv?String(swarmEv.steps??'…'):'—'}/><Metric label="Live findings" value={String(feedEvents.length||'…')}/><Metric label="Elapsed" value={`${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`} note="since first event"/></div>
+    {status==='running'&&<div className="metric-grid two" style={{ marginBottom: 20 }}>
+      <Card><small style={{ display:'flex', justifyContent:'space-between', font: '500 11px Inter', color:'var(--muted)' }}><span>memory free</span><span>{liveStatus?.memoryFreeBytes?`${(liveStatus.memoryFreeBytes/1024**3).toFixed(1)} GB`:'…'}</span></small><div className={`gauge ${freePct!==null&&freePct<15?'crit':freePct!==null&&freePct<30?'warn':''}`}><i style={{width:`${freePct??0}%`}}/></div>{freePct!==null&&freePct<15&&<small style={{color:'var(--crit)',fontSize:11,display:'block',marginTop:6}}>low — the machine may run out mid-run</small>}</Card>
+      <Card style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}><small style={{font:'500 11px Inter',color:'var(--muted)'}}>operator control</small><Button variant="danger" disabled={stopping} onClick={stopRun}>{stopping?'Stopping…':'Stop run'}</Button><small style={{fontSize:11,color:'var(--muted)'}}>stops cleanly — the report covers what ran</small></Card>
+    </div>}
     <div className="live-grid"><Card><div className="card-head"><h2>Agent swarm</h2><span className="live-dot">{status==='running'?'Live':'Done'}</span></div>
       <div className="camera">
         {frame

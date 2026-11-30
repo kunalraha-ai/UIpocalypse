@@ -64,6 +64,8 @@ export type ExploreOptions = {
   screenshotDir?: string;
   /** directory for the scout-phase Playwright trace (config.trace enables) */
   traceDir?: string;
+  /** operator stop — both phases check it every step and exit cleanly */
+  abort?: AbortSignal;
 };
 
 export type ExploreResult = {
@@ -359,6 +361,10 @@ export async function explore(opts: ExploreOptions): Promise<ExploreResult> {
     let scoutOutcome = 'skipped';
     let scoutCalls = 0;
     for (const seed of seedUrls.slice(0, 4)) {
+      if (opts.abort?.aborted) {
+        scoutOutcome = 'aborted';
+        break;
+      }
       if (scoutElapsed() >= scoutDeadline) {
         scoutOutcome = 'budget';
         break;
@@ -400,7 +406,7 @@ export async function explore(opts: ExploreOptions): Promise<ExploreResult> {
     const maxWandererSteps = opts.wandererSteps ?? 40;
     const nasty = Object.values(opts.plan.nastyInputs).flat();
     for (let step = 0; step < maxWandererSteps; step++) {
-      if (elapsedMono() > budgetMs) break;
+      if (elapsedMono() > budgetMs || opts.abort?.aborted) break;
       const state = await currentState();
       const graphState = graph.getOrCreateState({ hash: state.hash, url: state.url, signature: '' });
       const actions = await getActions();

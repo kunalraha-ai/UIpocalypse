@@ -102,6 +102,8 @@ type Job = {
   startedAt: number;
   waiters: Array<(ev: WebJobEvent) => void>;
   finished?: () => void;
+  /** operator stop — aborts the scout + swarm phases cleanly */
+  abort?: AbortController;
 };
 
 const MIME: Record<string, string> = {
@@ -206,7 +208,7 @@ export async function startWebServer(opts: {
     }
 
     const jobId = nextJobId++;
-    const job: Job = { id: jobId, status: 'running', events: [], startedAt: Date.now(), waiters: [] };
+    const job: Job = { id: jobId, status: 'running', events: [], startedAt: Date.now(), waiters: [], abort: new AbortController() };
     jobs.set(jobId, job);
 
     const llms = createLlmSet(opts.llmEnv);    llms.planner.maxCalls = config.llm.maxCallsPerRun;
@@ -266,6 +268,7 @@ export async function startWebServer(opts: {
           budgetSeconds: Math.min(input.budgetSeconds ?? config.budgetSeconds, 120),
           screenshotDir: workspace.screenshots,
           traceDir: workspace.traces,
+          abort: job.abort?.signal,
         });
         emit(job, 'scout', { llmCalls: exploreResult.llmCalls });
 
@@ -303,6 +306,7 @@ export async function startWebServer(opts: {
             // swarm camera: stream frames to whoever is watching the live run
             onFrame: (frame) => emitVolatile(job, 'frame', frame),
             cameraActive: () => job.waiters.length > 0,
+            abort: job.abort?.signal,
             // safe DB clone: invariants read the throwaway copy, and its
             // presence unlocks write-mode testing for this local run
             dbUrl: input.safeDbUrl,
@@ -330,9 +334,14 @@ export async function startWebServer(opts: {
         job.error = String(e);
         emit(job, 'error', { error: String(e) });
       }
+      // an operator stop is never silent: the event says the run is partial
+      if (job.abort?.signal.aborted) {
+        emit(job, 'stopped', { note: 'stopped by the operator — the report covers what ran' });
+      }
       // lifecycle hook — fired from the job's own completion, so callers
       // (e.g. the monitor scheduler) never need to poll for the final state
       input.onJobDone?.(job);
+      if (job.abort?.signal.aborted) emit(job, 'stopped', { note: 'stopped by the operator — the report covers what ran' });
     })();
 
     return jobId;
@@ -413,6 +422,18 @@ export async function startWebServer(opts: {
 
           if (url.pathname === '/api/jobs' && req.method === 'GET') {
             return send(200, { jobs: [...jobs.values()].map((j) => ({ jobId: j.id, status: j.status, runId: j.runId ?? null })) });
+          }
+
+          const stopMatch = /^\/api\/jobs\/(\d+)\/stop$/.exec(url.pathname);
+          if (stopMatch && req.method === 'POST') {
+            const job = jobs.get(Number(stopMatch[1]));
+            if (!job) return send(404, { error: 'no such job' });
+            if (job.status !== 'running') return send(409, { error: 'job is not running' });
+            // both phases check the signal every step and exit cleanly; the
+            // report still generates over whatever was found so far — an
+            // honest partial, never a lost run
+            job.abort?.abort();
+            return send(202, { stopping: true });
           }
 
           const jobMatch = /^\/api\/jobs\/(\d+)$/.exec(url.pathname);

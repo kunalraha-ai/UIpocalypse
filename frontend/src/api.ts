@@ -181,6 +181,7 @@ export const api = {
   startRun: (input: { path?: string; url: string; agents?: number; budgetSeconds?: number; optIn?: { destructive?: boolean; externalSideEffects?: boolean; idempotencyReplay?: boolean }; liveTarget?: { attested?: boolean; ownershipToken?: string; prodOverride?: boolean }; safeDbUrl?: string }) =>
     post<{ jobId: number }>('/api/runs', input),
   jobs: () => get<{ jobs: Array<{ jobId: number; status: string; runId: number | null }> }>('/api/jobs'),
+  stopJob: (jobId: number) => post<{ stopping: boolean }>(`/api/jobs/${jobId}/stop`, {}),
   job: (jobId: number) => get<{ jobId: number; status: 'running' | 'done' | 'error'; runId?: number; error?: string }>(`/api/jobs/${jobId}`),
 
   // ---- acknowledged findings (the triage loop)
