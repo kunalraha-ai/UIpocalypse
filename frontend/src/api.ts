@@ -180,6 +180,7 @@ export const api = {
   diff: (runs: number[], path: string) => get<Diff>(`/api/diff?runs=${runs.join(',')}&path=${encodeURIComponent(path)}`),
   startRun: (input: { path?: string; url: string; agents?: number; budgetSeconds?: number; optIn?: { destructive?: boolean; externalSideEffects?: boolean; idempotencyReplay?: boolean }; liveTarget?: { attested?: boolean; ownershipToken?: string; prodOverride?: boolean }; safeDbUrl?: string }) =>
     post<{ jobId: number }>('/api/runs', input),
+  jobs: () => get<{ jobs: Array<{ jobId: number; status: string; runId: number | null }> }>('/api/jobs'),
   job: (jobId: number) => get<{ jobId: number; status: 'running' | 'done' | 'error'; runId?: number; error?: string }>(`/api/jobs/${jobId}`),
 
   // ---- acknowledged findings (the triage loop)

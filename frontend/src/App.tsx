@@ -353,12 +353,66 @@ function SwarmVisual() {
 }
 
 const features = [
-  ['code','Static code scan','Find dead handlers, risky writes, missing guards, and testable actions before the browser opens.'],
-  ['bot','Chaos personas','Purpose-built agents wander, double-click, paste garbage, abandon flows, and race each other.'],
-  ['bolt','Race detection','Coordinate simultaneous actions to expose duplicate writes and single-use resources used twice.'],
-  ['graph','State coverage','See which states, routes, and actions were reached, skipped, blocked, or remain unknown.'],
-  ['spark','Fix prompts','Copy evidence-rich prompts into Cursor, Claude Code, or the AI coding tool you already use.'],
+  ['bot','viz-personas','Chaos personas','Purpose-built agents wander, double-click, paste garbage, abandon flows, and race each other.'],
+  ['bolt','viz-barrier','Race barrier','Holds every matching write at the network boundary until all contexts arrive, then releases them in one tick.'],
+  ['grid','viz-dbcopy','Safe database copy','A throwaway clone of your local Postgres per run — write testing lands somewhere disposable.'],
+  ['shield','viz-authz','Authorization audit','Crawl as user A, replay A\'s resources as user B and a guest — flag data that crosses the line.'],
+  ['graph','viz-coverage','State coverage','See which states, routes, and actions were reached, skipped, blocked, or remain unknown.'],
+  ['spark','viz-prompts','Fix prompts','Copy evidence-rich prompts into Cursor, Claude Code, or the AI coding tool you already use.'],
+  ['check','viz-verified','Verified fixes','verify_fix replays the exact finding against the app as it is now — fixed, still broken, or stale.'],
+  ['file','viz-exported','Tests you own','Confirmed fixes export as Playwright tests. The stability gate refuses anything flaky.'],
 ] as const
+
+/** bento mini-visuals — one micro-animation per feature, [sample] semantics */
+function MiniViz({ kind }: { kind: string }) {
+  if (kind === 'viz-personas') return <div className="viz" aria-hidden="true">
+    <span className="viz-node viz-p1" style={{ left: 20, top: 54 }}>W</span>
+    <span className="viz-node viz-p2" style={{ left: 80, top: 30 }}>D</span>
+    <span className="viz-node viz-p3" style={{ left: 130, top: 70 }}>G</span>
+    <span className="viz-node viz-p4" style={{ left: 30, top: 88 }}>A</span>
+  </div>
+  if (kind === 'viz-barrier') return <div className="viz" aria-hidden="true">
+    <span className="viz-barrier"/>
+    {[36, 58, 80].map(t => <span key={t} className="viz-lane" style={{ top: t }}/>)}
+    {[36, 58, 80].map((t, i) => <span key={t} className="viz-r" style={{ top: t - 4, animationDelay: `${i * 0.35}s` }}/>)}
+    <span className="viz-mono" style={{ left: 16, bottom: 8 }}>20 contexts [sample]</span>
+  </div>
+  if (kind === 'viz-dbcopy') return <div className="viz" aria-hidden="true">
+    <span className="viz-db" style={{ left: 40, top: 40 }}/>
+    <span className="viz-db dash" style={{ left: 150, top: 40 }}/>
+    <span className="viz-copy"/>
+    <span className="viz-chip" style={{ left: 130, bottom: 12 }}>clone ready [sample]</span>
+  </div>
+  if (kind === 'viz-authz') return <div className="viz" aria-hidden="true">
+    {[0, 1, 2].map(r => [0, 1, 2].map(c => <span key={`${r}${c}`} className={`viz-mx ${r === 1 && c === 1 ? 'bad' : ''}`} style={{ left: 40 + c * 34, top: 30 + r * 34 }}><i/></span>))}
+    <span className="viz-mono" style={{ left: 40, bottom: 8 }}>alice · bob · guest [sample]</span>
+  </div>
+  if (kind === 'viz-coverage') return <div className="viz" aria-hidden="true">
+    <span className="viz-edge" style={{ left: 34, top: 34, width: 62, transform: 'rotate(18deg)' }}/>
+    <span className="viz-edge" style={{ left: 96, top: 54, width: 54, transform: 'rotate(-30deg)' }}/>
+    <span className="viz-edge" style={{ left: 40, top: 36, width: 70, transform: 'rotate(60deg)' }}/>
+    <span className="viz-cov" style={{ left: 28, top: 28 }}/><span className="viz-cov" style={{ left: 96, top: 50 }}/>
+    <span className="viz-cov dim" style={{ left: 150, top: 26 }}/><span className="viz-cov skip" style={{ left: 42, top: 92 }}/>
+    <span className="viz-cov" style={{ left: 140, top: 86 }}/>
+    <span className="viz-mono" style={{ right: 14, bottom: 8 }}>1667 / 2634 [sample]</span>
+  </div>
+  if (kind === 'viz-prompts') return <div className="viz" aria-hidden="true">
+    <span className="viz-term"><b/><b/><b/></span>
+    <span className="viz-chip viz-copyflash">copied [sample]</span>
+  </div>
+  if (kind === 'viz-verified') return <div className="viz" aria-hidden="true">
+    <span className="viz-verif">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M18 6 7 17l-5-5"/></svg>
+      <svg className="ok" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M18 6 7 17l-5-5"/></svg>
+    </span>
+    <span className="viz-mono" style={{ left: 0, right: 0, bottom: 12, textAlign: 'center' }}>still broken → fixed [sample]</span>
+  </div>
+  if (kind === 'viz-exported') return <div className="viz" aria-hidden="true">
+    <span className="viz-file" style={{ left: 0, right: 0, top: 20, margin: 'auto' }}/>
+    <span className="viz-pin viz-mono">stability 20/20 [sample]</span>
+  </div>
+  return null
+}
 
 function Landing() {
   const [faq, setFaq] = useState(0)
@@ -438,9 +492,9 @@ function Landing() {
       <div className="page-width">
         <SectionTitle eyebrow="Purpose-built pressure" title="Not another happy-path test runner." copy="The swarm behaves like users who are fast, impatient, confused, and unfortunately very real."/>
         <div className="feature-bento">
-          {features.map(([icon,title,copy],i) => <Card key={title} className={i === 1 ? 'wide-card' : ''}>
+          {features.map(([icon,viz,title,copy],i) => <Card key={title} className={i === 1 || i === 4 ? 'wide-card' : ''}>
             <span className="feature-icon"><Icon name={icon}/></span><h3>{title}</h3><p>{copy}</p>
-            {i === 1 && <div className="mini-personas"><span>Wanderer</span><span>Double-clicker</span><span>Race runner</span></div>}
+            <MiniViz kind={viz}/>
           </Card>)}
         </div>
       </div>
@@ -660,7 +714,7 @@ function NotFound({error=false}:{error?:boolean}) {
 // PRODUCT APP
 const appNav = [
   ['grid','Projects','/app/projects'],['play','New run','/app/new-run'],['report','Reports','/app/report'],
-  ['graph','State graph','/app/graph'],['code','Static scan','/app/static-scan'],['shield','Auth check','/app/authz'],['eye','Race volley','/app/volley'],['file','Exported tests','/app/exported'],['eye','Acknowledged','/app/acknowledged'],['settings','Settings','/app/settings'],
+  ['graph','State graph','/app/graph'],['code','Static scan','/app/static-scan'],['grid','Monitor wall','/app/wall'],['shield','Auth check','/app/authz'],['eye','Race volley','/app/volley'],['file','Exported tests','/app/exported'],['eye','Acknowledged','/app/acknowledged'],['settings','Settings','/app/settings'],
 ] as const
 
 /** monitoring nav (second group in the sidebar) */
@@ -849,6 +903,100 @@ function Toggle({label,warning,value,setValue,defaultOn}:{label:string;warning:s
 
 function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.currentTarget===e.target)onClose()}}><div className="modal" role="dialog" aria-modal="true" aria-label={title}><div className="card-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose}><Icon name="x"/></button></div>{children}</div></div>
+}
+
+/** THE MONITOR WALL — a big black screen embedded in the dashboard: live run
+ *  camera, monitor statuses, findings feed, machine gauges. Wakes when a run
+ *  starts; otherwise shows the last run's aftermath. Passive and read-only. */
+function MonitorWall() {
+  const [status, setStatus] = useState<Status | null>(null)
+  const [monitors, setMonitors] = useState<Monitor[]>([])
+  const [jobs, setJobs] = useState<Array<{ jobId: number; status: string; runId: number | null }>>([])
+  const [runs, setRuns] = useState<RunRow[]>([])
+  const [report, setReport] = useState<Report | null>(null)
+  const [frame, setFrame] = useState<{ agent: number; persona: string; url: string; data: string } | null>(null)
+  const [clock, setClock] = useState(new Date())
+  const liveJob = jobs.find(j => j.status === 'running')
+
+  useEffect(() => {
+    const t = setInterval(() => setClock(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  useEffect(() => {
+    const poll = () => {
+      api.status().then(setStatus).catch(() => {})
+      api.monitors().then(r => setMonitors(r.monitors)).catch(() => {})
+      api.jobs().then(r => setJobs(r.jobs)).catch(() => {})
+      api.runs().then(r => setRuns(r.runs)).catch(() => {})
+    }
+    poll()
+    const t = setInterval(poll, 5000)
+    return () => clearInterval(t)
+  }, [])
+
+  // latest report for the findings feed when no run is live
+  useEffect(() => {
+    if (!liveJob && runs.length > 0) {
+      const latest = runs[0]
+      api.report(latest.id).then(r => setReport(r.report)).catch(() => setReport(null))
+    }
+  }, [runs.length, liveJob?.jobId])
+
+  // camera frames when a run IS live
+  useEffect(() => {
+    if (!liveJob) { setFrame(null); return }
+    return api.events(liveJob.jobId, (ev) => {
+      if (ev.type === 'frame') setFrame(ev as unknown as typeof frame)
+    })
+  }, [liveJob?.jobId])
+
+  const freePct = status?.memoryFreeBytes && status.machine ? Math.round((status.memoryFreeBytes / status.machine.ramBytes) * 100) : null
+  const liveFindings = report?.issues ?? []
+  const feedSource = liveJob ? 'live run' : report ? `run #${report.runId}` : null
+
+  return <div className="app-page"><AppPageHead title="Monitor wall" copy="One black screen for monitoring: live camera, monitor checks, findings feed, machine health. Passive and read-only — the wall never acts."/>
+    <div className="wall" aria-label="Monitor wall">
+      <div className="wall-head">
+        <span className={`live-dot ${liveJob ? '' : 'idle'}`}/>
+        <b>{liveJob ? 'LIVE' : 'IDLE'}</b>
+        <span>{liveJob ? `job #${liveJob.jobId} in progress` : 'the wall wakes when a run starts'}</span>
+        <span className="wall-clock">{clock.toLocaleTimeString()} · {status?.version ?? ''}</span>
+      </div>
+      <div className="wall-body">
+        <div>
+          <h4>Swarm camera</h4>
+          {frame ? <div className="camera" style={{ marginBottom: 0 }}>
+            <img src={`data:image/jpeg;base64,${frame.data}`} alt={`Agent ${frame.agent + 1} view`}/>
+            <div className="camera-overlay"><span className="cam-dot"/><b>Agent {frame.agent + 1}</b><span>{frame.persona}</span><small>{frame.url}</small></div>
+          </div> : <div className="wall-empty"><Icon name="eye" size={32}/><span>{feedSource ? `No live frames — showing ${feedSource} below.` : 'No run has ever executed on this machine.'}</span></div>}
+          <h4 style={{ marginTop: 20 }}>Findings feed {feedSource && <span style={{ opacity: .5 }}>· {feedSource}</span>}</h4>
+          {liveFindings.length === 0 && <div className="wall-empty" style={{ padding: 20 }}><span>Nothing found yet — the feed fills from each run's report.</span></div>}
+          {(liveFindings.slice(0, 8)).map(i => <div className="wall-feed-row" key={i.key}>
+            <span className={`sev wall-sev-${i.severity}`}/>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.title}</span>
+            <small>{i.severity} · {i.observations} obs</small>
+          </div>)}
+        </div>
+        <div>
+          <h4>Monitors <span style={{ opacity: .5 }}>· preview, passive</span></h4>
+          {monitors.length === 0 && <div className="wall-empty" style={{ padding: 20 }}><span>No monitors configured — add one to watch a site over time.</span></div>}
+          {monitors.map(m => <div className="wall-monitor" key={m.id}>
+            <span className={`st ${m.enabled ? '' : 'paused'}`}/>
+            <span>{m.name}<br/><small style={{ marginLeft: 0 }}>{m.url.replace(/^https?:\/\//, '')}</small></span>
+            <small>{m.frequency} · {m.last_run_at ? `ran ${new Date(m.last_run_at).toLocaleDateString()}` : 'never run'}</small>
+          </div>)}
+          <h4 style={{ marginTop: 24 }}>Machine</h4>
+          <div className="wall-gauge"><small><span>memory free</span><span>{status?.memoryFreeBytes ? `${(status.memoryFreeBytes / 1024 ** 3).toFixed(1)} GB` : '…'}</span></small>
+            <div className="gauge"><i style={{ width: `${freePct ?? 0}%`, background: freePct && freePct < 15 ? 'var(--crit)' : '#57BD85' }}/></div></div>
+          <div className="wall-gauge"><small><span>agents running</span><span>{status?.jobsRunning ?? 0}</span></small>
+            <div className="gauge"><i style={{ width: `${Math.min(100, (status?.jobsRunning ?? 0) * 100)}%` }}/></div></div>
+          <div className="wall-gauge"><small><span>LLM mode</span><span>{status ? (status.llmModeOn ? 'redacted summaries' : 'fully local') : '…'}</span></small></div>
+          {status?.machine && <div className="wall-gauge"><small><span>machine</span><span>{status.machine.cores} cores</span></small></div>}
+        </div>
+      </div>
+    </div>
+  </div>
 }
 
 function ExportedTests() {
@@ -1483,7 +1631,7 @@ function App() {
   if(path==='/signin'||path==='/signup'||path==='/forgot') return <Auth mode={path.slice(1) as 'signin'|'signup'|'forgot'}/>
   if(path==='/app/onboarding') return <Onboarding/>
   if(path.startsWith('/app')||path==='/share/report') {
-    const page=path==='/app/projects'?<Projects/>:path==='/app/project'?<ProjectOverview/>:path==='/app/new-run'?<NewRun/>:path==='/app/live-run'?<LiveRun/>:path==='/app/report'?<RunReport/>:path==='/app/finding'?<FindingDetail/>:path==='/app/graph'?<StateGraph/>:path==='/app/compare'?<CompareRuns/>:path==='/app/static-scan'?<StaticScan/>:path==='/app/authz'?<AuthzAudit/>:path==='/app/volley'?<RaceVolley/>:path==='/app/exported'?<ExportedTests/>:path==='/app/acknowledged'?<Acknowledged/>:path==='/app/settings'?<Settings/>:path==='/app/monitor'?<MonitorList/>:path==='/app/monitor/new'?<MonitorNew/>:<Projects/>
+    const page=path==='/app/projects'?<Projects/>:path==='/app/project'?<ProjectOverview/>:path==='/app/new-run'?<NewRun/>:path==='/app/live-run'?<LiveRun/>:path==='/app/report'?<RunReport/>:path==='/app/finding'?<FindingDetail/>:path==='/app/graph'?<StateGraph/>:path==='/app/compare'?<CompareRuns/>:path==='/app/static-scan'?<StaticScan/>:path==='/app/wall'?<MonitorWall/>:path==='/app/authz'?<AuthzAudit/>:path==='/app/volley'?<RaceVolley/>:path==='/app/exported'?<ExportedTests/>:path==='/app/acknowledged'?<Acknowledged/>:path==='/app/settings'?<Settings/>:path==='/app/monitor'?<MonitorList/>:path==='/app/monitor/new'?<MonitorNew/>:<Projects/>
     return path==='/share/report'?<RunReport shared/>:<AppShell theme={theme} setTheme={setTheme}>{page}</AppShell>
   }
   return <MarketingShell theme={theme} setTheme={setTheme}>{content||<NotFound/>}</MarketingShell>

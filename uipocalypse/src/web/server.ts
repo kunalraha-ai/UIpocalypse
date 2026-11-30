@@ -411,6 +411,10 @@ export async function startWebServer(opts: {
             return send(202, { jobId });
           }
 
+          if (url.pathname === '/api/jobs' && req.method === 'GET') {
+            return send(200, { jobs: [...jobs.values()].map((j) => ({ jobId: j.id, status: j.status, runId: j.runId ?? null })) });
+          }
+
           const jobMatch = /^\/api\/jobs\/(\d+)$/.exec(url.pathname);
           if (jobMatch) {
             const job = jobs.get(Number(jobMatch[1]));
