@@ -127,11 +127,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .callout-safe{border-left-color:var(--good)}.callout-safe>svg{color:var(--good)}
 
 /* ---------- cards ---------- */
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow-s)}
+.card{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 60%,#fff 40%) 0%,var(--surface) 100%);border:1px solid var(--line-2);border-radius:var(--radius);padding:28px;box-shadow:0 1px 3px rgba(22,23,26,.05),0 4px 16px rgba(22,23,26,.04)}
 .card h3{font-size:18px}
 .card p{font-size:14px}
 .card-interactive{transition:border-color var(--t) var(--ease),box-shadow var(--t) var(--ease),transform var(--t) var(--ease)}
-.card-interactive:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+.card-interactive:hover{border-color:var(--muted);box-shadow:0 2px 6px rgba(22,23,26,.06),0 8px 24px rgba(22,23,26,.07);transform:translateY(-1px)}
 .card-head{display:flex;justify-content:space-between;align-items:center}
 .card-head h2,.card-head h3{margin:0}
 .small,.card .small{font-size:13px}
