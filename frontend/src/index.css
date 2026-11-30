@@ -100,14 +100,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .icon-btn:hover{color:var(--ink);border-color:var(--line-2);background:var(--surface-2)}
 .mobile-menu{display:none!important}
 
-/* ---------- badges (severity / verdict / loop stage) ---------- */
-.badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font:500 11px 'Geist Mono';letter-spacing:.01em;white-space:nowrap;text-transform:capitalize;line-height:1.5}
-.badge-neutral{background:var(--surface-3);color:var(--ink-2)}
-.badge-critical,.badge-high.tone-critical{background:var(--crit-soft);color:var(--crit)}
-.badge-high{background:var(--high-soft);color:var(--high)}
-.badge-medium{background:var(--med-soft);color:var(--med)}
-.badge-good{background:var(--good-soft);color:var(--good)}
-.badge-blue{background:var(--blue-soft);color:var(--blue)}
+/* ---------- badges: dot indicator + text (Linear/Sentry pattern) ----------
+   No pastel pills. Severity = colored dot + text, no background.
+   Status = hairline border, barely-there tint. Meta = plain text. */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:0;font:500 11px 'Geist Mono';letter-spacing:.01em;white-space:nowrap;text-transform:capitalize;line-height:1.4;color:var(--muted)}
+.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.badge-neutral{color:var(--muted)}
+.badge-neutral:before{background:var(--line-2)}
+.badge-critical,.badge-high.tone-critical{color:var(--crit)}
+.badge-high{color:var(--high)}
+.badge-medium{color:var(--med)}
+.badge-good{color:var(--good)}
+.badge-blue{color:var(--accent)}
+/* status chips — hairline border, barely tinted (for READ-ONLY, FULL RUN, etc.) */
+.badge-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:6px;font:500 10px 'Geist Mono';letter-spacing:.04em;white-space:nowrap;text-transform:uppercase;line-height:1.4;color:var(--ink-2);background:var(--surface)}
+.badge-chip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 25%,var(--line))}
+.badge-chip.critical{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 25%,var(--line))}
 
 /* ---------- callouts ---------- */
 .callout{display:flex;gap:12px;border:1px solid var(--line);border-left-width:3px;border-radius:var(--radius-s);padding:16px;background:var(--surface);font-size:13px;box-shadow:var(--shadow-s)}
