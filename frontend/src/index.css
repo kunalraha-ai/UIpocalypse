@@ -420,6 +420,8 @@ ol li{margin:12px 0}
 .app-shell:not(.side-open) .app-side nav a,.app-shell:not(.side-open) .app-side-bottom>a{justify-content:center;padding:0}
 .app-side nav a:hover{color:var(--ink);background:var(--surface-3)}
 .app-side nav a.active{color:var(--accent);background:var(--accent-soft);font-weight:500;border-left-color:var(--accent)}
+.app-shell:not(.side-open) .app-side .logo{margin:0 auto;flex:none}
+.app-shell:not(.side-open) .app-side .logo span:last-child{display:none}
 .app-shell:not(.side-open) .app-side nav a.active{border-left-color:transparent}
 .app-side nav a svg,.app-side-bottom>a svg{opacity:.75}
 .app-side nav a.active svg{opacity:1}
@@ -432,7 +434,11 @@ ol li{margin:12px 0}
 .side-toggle{width:32px;height:32px;border-radius:8px;border:none;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;margin-left:auto;transition:color var(--t-fast) var(--ease),background var(--t-fast) var(--ease);flex:none}
 .side-toggle:hover{color:var(--ink);background:var(--surface-3)}
 .side-toggle svg{transition:transform var(--t) var(--ease)}
-.app-side .logo-row{display:flex;align-items:center;width:100%;padding:0 4px;margin-bottom:8px;flex:none}
+.app-side .logo-row{display:flex;align-items:center;width:100%;padding:0 4px;margin-bottom:8px;flex:none;position:relative}
+/* collapsed: only the logo icon shows, centered; toggle fades in on hover */
+.app-shell:not(.side-open) .logo-row{justify-content:center;padding:0}
+.app-shell:not(.side-open) .side-toggle{position:absolute;right:0;top:0;opacity:0;pointer-events:none;background:var(--surface-2);transition:opacity var(--t-fast) var(--ease)}
+.app-shell:not(.side-open) .logo-row:hover .side-toggle{opacity:1;pointer-events:auto}
 .side-group-label{width:100%;padding:12px 12px 6px;font:500 10px 'Geist Mono';letter-spacing:.12em;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .app-shell:not(.side-open) .side-group-label{opacity:0;height:0;padding-top:0;padding-bottom:0;margin:0;pointer-events:none}
 .app-main{grid-column:2;min-width:0}
