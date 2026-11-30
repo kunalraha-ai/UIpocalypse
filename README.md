@@ -193,12 +193,11 @@ Everything runs on your machine. The only outbound traffic, ever, is optional re
 
 ## What people found with it
 
-**[GrowthSent](https://www.growthsent.com)** — a real Figma Make–generated monitoring app:
+A real Figma Make–generated SaaS marketing site (name withheld — we don't publish
+third-party scan details):
 - **14 dead buttons** ("Run fresh scan", "Export CSV", "AI Fix All" — all had no onClick handler)
 - **14 undefined env vars** (MongoDB provisioning flags read but never defined in any `.env`)
 - **7 live-site issues** (missing meta tags, missing favicon, Cloudflare 403)
-
-Full report: [`GROWTHSENT_SCAN_REPORT.md`](GROWTHSENT_SCAN_REPORT.md)
 
 ## Repository layout
 
