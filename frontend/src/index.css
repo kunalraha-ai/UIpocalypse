@@ -421,7 +421,6 @@ ol li{margin:12px 0}
 .app-side nav a:hover{color:var(--ink);background:var(--surface-3)}
 .app-side nav a.active{color:var(--accent);background:var(--accent-soft);font-weight:500;border-left-color:var(--accent)}
 .app-shell:not(.side-open) .app-side .logo{margin:0 auto;flex:none}
-.app-shell:not(.side-open) .app-side .logo span:last-child{display:none}
 .app-shell:not(.side-open) .app-side nav a.active{border-left-color:transparent}
 .app-side nav a svg,.app-side-bottom>a svg{opacity:.75}
 .app-side nav a.active svg{opacity:1}
