@@ -603,7 +603,8 @@ textarea{min-height:96px;resize:vertical;font-family:'JetBrains Mono';font-size:
 .graph-canvas{height:600px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-m);position:relative;overflow:hidden;background-image:radial-gradient(var(--line-2) 1px,transparent 1px);background-size:24px 24px}
 .edges{position:absolute;inset:0;width:100%;height:100%}
 .edges path{fill:none;stroke:var(--line-2);stroke-width:1.5;vector-effect:non-scaling-stroke}
-.graph-node{position:absolute;width:150px;background:var(--surface);border:1.5px solid var(--good);border-radius:var(--radius-s);padding:12px;box-shadow:var(--shadow-s);transform:translate(-50%,-50%);transition:box-shadow var(--t-fast) var(--ease)}
+.graph-node{position:absolute;width:150px;background:var(--surface);border:1.5px solid var(--good);border-radius:var(--radius-s);padding:12px;box-shadow:var(--shadow-s);transform:translate(-50%,-50%);transition:box-shadow var(--t-fast) var(--ease),transform var(--t-fast) var(--ease);cursor:help}
+.graph-node:hover{box-shadow:var(--shadow);transform:translate(-50%,-50%) scale(1.05);z-index:2}
 .graph-node:hover{box-shadow:var(--shadow)}
 .graph-node small{font:400 10px 'JetBrains Mono';color:var(--muted)}
 .graph-node b{font-size:12px;margin:3px 0;display:block;font-weight:500}
@@ -686,6 +687,9 @@ textarea{min-height:96px;resize:vertical;font-family:'JetBrains Mono';font-size:
 .monitor-meta a{color:var(--accent)}
 .monitor-actions{display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
 .monitor-actions .btn{padding:8px 14px;font-size:12px}
+.monitor-history{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:10px}
+.monitor-hist-row{display:flex;gap:12px;align-items:center;font:400 11px 'JetBrains Mono';color:var(--muted);padding:4px 0}
+.monitor-hist-row a{margin-left:auto}
 
 /* authorization matrix */
 .matrix{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-m);overflow:hidden;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr))}

@@ -532,11 +532,36 @@ function Landing() {
 
     <section className="section page-width split-section">
       <div>
-        <SectionTitle eyebrow="Inside your coding agent" title="One prompt in. Fix prompts out." copy="Run UIpocalypse through MCP without leaving the tool where you built your app."/>
-        <ul className="check-list"><li><Icon name="check"/> Point it at a local test copy</li><li><Icon name="check"/> Review the safety plan before launch</li><li><Icon name="check"/> Paste verified evidence into your next fix</li></ul>
+        <SectionTitle eyebrow="Inside your coding agent" title="One prompt in. A pinned test out." copy="The MCP server runs inside your coding agent. Point it at a test copy, get findings, apply fixes, verify them, and pin the tests — without leaving the conversation."/>
+        <ul className="check-list"><li><Icon name="check"/> Point it at a local test copy</li><li><Icon name="check"/> Review the safety plan before launch</li><li><Icon name="check"/> Paste verified evidence into your next fix</li><li><Icon name="check"/> Verify the fix and pin a regression test</li></ul>
+        <Callout tone="safe" title="Zero lock-in" style={{ marginTop: 16 }}>Every exported test is a plain <code>@playwright/test</code> file you own. No UIpocalypse dependency, no framework lock-in.</Callout>
         <Button to="/docs/mcp" variant="secondary" icon="arrow">Configure MCP</Button>
       </div>
-      <CodeBlock code={`You: Test my checkout flow safely.\n\nAgent: I found the test target at localhost:3000.\nI will skip payments, deletes, and external links.\nStart a 5-agent local run?\n\n> Yes, launch the swarm.`}/>
+      <CodeBlock code={`You: Scan http://localhost:3000 and tell me what breaks.
+
+Agent: Calling UIpocalypse MCP…
+
+> scan_codebase  → 12 static issues
+> plan_swarm     → personas + goals ready
+> run_swarm      → 55 clusters, 11 high
+  (dead control "Export CSV", duplicate
+   write on /api/orders, race on coupon)
+
+You: Fix the dead Export CSV button.
+
+Agent: [applies fix]
+
+> verify_fix     → replayed: the control
+  now produces feedback — FIXED
+
+You: Pin it.
+
+Agent: [exports test]
+
+> export_tests   → uip-dead-submit.spec.ts
+  Stability: 20/20 replays passed
+
+[sample data — run your own to get real numbers]`}/>
     </section>
 
     <section className="section safety-band">
@@ -641,6 +666,7 @@ function Safety() {
         <Callout tone="safe" title="Your key, your choice">LLM use is optional, clearly marked, and can be disabled per run. Provider handling is governed by the provider you choose.</Callout>
       </div>
     </section>
+
     <section className="section section-tint"><div className="page-width"><SectionTitle eyebrow="Default guard rules" title="Skipped unless you explicitly opt in."/><div className="rules-grid">{['Production-like hosts','Payments and purchases','Delete and bulk-delete actions','External domains','Emails, SMS, and webhooks','Database resets and migrations'].map(x=><Card key={x}><span className="rule-x"><Icon name="x"/></span><b>{x}</b><small>Blocked by default</small></Card>)}</div></div></section>
     <section className="section page-width"><SectionTitle title="Before launch, the plan is yours to approve."/><div className="safety-check"><div><Icon name="check"/><span><b>Target ownership confirmed</b><small>localhost:3000 · test environment</small></span></div><div><Icon name="check"/><span><b>Skipped actions reviewed</b><small>12 actions · 4 external hosts</small></span></div><div><Icon name="check"/><span><b>Destructive actions off</b><small>Explicit opt-in required</small></span></div><Button variant="secondary">Review run plan</Button></div></section>
   </>
@@ -1430,7 +1456,8 @@ function StateGraph() {
       <svg className="edges" viewBox="0 0 1000 560" preserveAspectRatio="none">
         {graph.transitions.map((t,i)=><path key={i} d={`M${(layout.pos.get(t.from_state)?.x??0)*10} ${(layout.pos.get(t.from_state)?.y??0)*5.6} C ${((layout.pos.get(t.from_state)?.x??0)+(layout.pos.get(t.to_state)?.x??0))*5} ${(layout.pos.get(t.from_state)?.y??0)*5.6} ${((layout.pos.get(t.from_state)?.x??0)+(layout.pos.get(t.to_state)?.x??0))*5} ${(layout.pos.get(t.to_state)?.y??0)*5.6} ${(layout.pos.get(t.to_state)?.x??0)*10} ${(layout.pos.get(t.to_state)?.y??0)*5.6}`}/>)}
       </svg>
-      {layout.states.map(s=><div className={`graph-node ${s.status}`} style={{left:`${layout.pos.get(s.id)?.x??0}%`,top:`${layout.pos.get(s.id)?.y??0}%`}} key={s.id}>
+      {layout.states.map(s=><div className={`graph-node ${s.status}`} style={{left:`${layout.pos.get(s.id)?.x??0}%`,top:`${layout.pos.get(s.id)?.y??0}%`}} key={s.id}
+        title={s.status==='skipped'?'Actions in this state were skipped by safety policy — the reasons are on the report':s.status==='unreached'?'No agent reached this state during the run — counted as unreached, not hidden':'Reached and explored by at least one agent'}>
         <small>{s.route??`state ${s.id}`}</small><b>{s.route??`state ${s.id}`}</b>
         <span>{s.status==='skipped'?'Skipped by policy':s.status==='unreached'?'Never reached':'Visited'}</span>
       </div>)}
@@ -1565,10 +1592,17 @@ function Sitemap() {
 
 function MonitorList() {
   const [monitors,setMonitors]=useState<Monitor[]|null>(null)
+  const [runs,setRuns]=useState<RunRow[]|null>(null)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
-  const refresh=()=>{ api.monitors().then(r=>setMonitors(r.monitors)).catch(e=>setError(String(e.message??e))) }
+  const refresh=()=>{ api.monitors().then(r=>setMonitors(r.monitors)).catch(e=>setError(String(e.message??e))); api.runs().then(r=>setRuns(r.runs)).catch(()=>{}) }
   useEffect(()=>{ refresh() },[])
+
+  const history=(url:string):RunRow[]=>{
+    if(!runs) return []
+    const host=new URL(url).hostname
+    return runs.filter(r=>{ try{ return new URL(r.target_url).hostname===host }catch{ return false } }).slice(0,4)
+  }
 
   const runNow=async(id:number)=>{
     setBusy(true); setError('')
@@ -1587,7 +1621,7 @@ function MonitorList() {
         <div className="monitor-head">
           <div>
             <h3 style={{margin:0,fontSize:15}}>{m.name}</h3>
-            <a href={m.url} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:'var(--acid-deep)'}}>{m.url.replace(/^https?:\/\//,'')}</a>
+            <a href={m.url} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:'var(--accent)'}}>{m.url.replace(/^https?:\/\//,'')}</a>
           </div>
           <Badge tone={m.enabled?'good':'neutral'}>{m.enabled?m.frequency:'Paused'}</Badge>
         </div>
@@ -1596,6 +1630,14 @@ function MonitorList() {
           <span>Last run: {m.last_run_at?new Date(m.last_run_at+'Z').toLocaleString():'never'}</span>
           {m.last_run_id&&<a href={`#/app/report?run=${m.last_run_id}`}>View report →</a>}
         </div>
+        {history(m.url).length>0&&<div className="monitor-history">
+          {history(m.url).map(r=><div key={r.id} className="monitor-hist-row">
+            <small>{new Date(r.started_at).toLocaleDateString()}</small>
+            <small>{r.duration_ms?`${(r.duration_ms/1000).toFixed(0)}s`:'—'}</small>
+            <small>{r.coverage!==null?`${Math.round(r.coverage*100)}% cov`:'no cov'}</small>
+            <a href={`#/app/report?run=${r.id}`} style={{fontSize:11,color:'var(--accent)'}}>run #{r.id} →</a>
+          </div>)}
+        </div>}
         <div className="monitor-actions">
           <Button variant="secondary" onClick={()=>runNow(m.id)} disabled={busy}>Run now</Button>
           <Button variant="ghost" onClick={()=>{api.updateMonitor(m.id,{enabled:!m.enabled}).then(refresh)}}>{m.enabled?'Pause':'Resume'}</Button>
