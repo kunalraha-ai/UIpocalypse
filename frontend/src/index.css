@@ -19,7 +19,7 @@
   /* neutral ramp — pure white dominant, warm-neutral soft surfaces */
   --bg:#FFFFFF; --surface:#FFFFFF; --surface-2:#F7F7F5; --surface-3:#EFEFEC;
   --ink:#16171A; --ink-2:#43464D; --muted:#65696F;
-  --line:#E9E9E6; --line-2:#DFDFDB;
+  --line:#D4D4D0; --line-2:#BFBFBB;
   /* one accent — cobalt */
   --accent:#2E63E7; --accent-hover:#2456CE; --accent-soft:#EDF2FE; --accent-ink:#FFFFFF;
   /* muted semantics — severity */
@@ -44,7 +44,7 @@
 [data-theme="dark"]{
   --bg:#101113; --surface:#17181B; --surface-2:#1D1F22; --surface-3:#24262A;
   --ink:#F2F3F5; --ink-2:#B9BCC2; --muted:#8E929A;
-  --line:#26282C; --line-2:#32352A;
+  --line:#3A3D42; --line-2:#4E525A;
   --accent:#7A9BFF; --accent-hover:#93ADFF; --accent-soft:#1B2540; --accent-ink:#0E1116;
   --crit:#F07575; --crit-soft:#2B1C1C;
   --high:#E89A5A; --high-soft:#2B2118;
