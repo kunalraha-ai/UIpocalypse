@@ -856,21 +856,17 @@ function Projects() {
       <div className="card-head" style={{ marginBottom: 24 }}><h2 style={{ fontSize: 16 }}>The loop</h2>
         {latest ? <Badge tone="neutral">latest: run #{latest.id}</Badge> : <Badge tone="neutral">no runs yet</Badge>}</div>
       <LoopStepper stage={fixedCount > 0 ? 2 : issueCount > 0 ? 0 : -1} />
-      {issueCount > 0 && <div className="metric-grid" style={{ marginTop: 24, marginBottom: 0 }}>
-        <Metric label="Found" value={String(issueCount)} note={`${stillBroken} still broken`}/>
-        <Metric label="Fixed" value={String(fixedCount)} note="verified by replay"/>
+      <div className="metric-grid" style={{ marginTop: 24, marginBottom: 0 }}>
+        <Metric label="Found" value={issueCount > 0 ? String(issueCount) : '—'} note={issueCount > 0 ? `${stillBroken} still broken` : 'no findings'}/>
+        <Metric label="Fixed" value={fixedCount > 0 ? String(fixedCount) : '—'} note={fixedCount > 0 ? 'verified by replay' : 'none verified yet'}/>
         <Metric label="Pinned" value="—" note="export a test to pin"/>
-      </div>}
+        <Metric label="Runs recorded" value={runs ? String(runs.length) : '…'} note={runs ? 'real data' : '…'}/>
+        <Metric label="Targets tested" value={runs ? String(new Set(runs.map(r=>r.target_url)).size) : '…'} note={runs ? 'real data' : '…'}/>
+        {latest?.coverage !== undefined && latest?.coverage !== null && <Metric label="Latest coverage" value={`${Math.round((latest.coverage??0)*100)}%`} note={`${latest.agents} agents`}/>}
+      </div>
       {issueCount === 0 && latest && <p className="lede-small" style={{ border: 0, marginTop: 16 }}>No findings on the latest run — either the app survived the swarm, or the coverage was too thin to find anything. Check the report's "what was NOT tested" section.</p>}
       {!latest && <p className="lede-small" style={{ border: 0, marginTop: 16 }}>No runs yet. Launch one to start the loop.</p>}
     </Card>
-
-    {/* recent runs — Linear pattern: the work the user cares about */}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 16, marginBottom: 24 }}>
-      <Metric label="Runs recorded" value={runs?String(runs.length):'…'} note={runs?'real data':'…'}/>
-      <Metric label="Targets tested" value={runs?String(new Set(runs.map(r=>r.target_url)).size):'…'} note={runs?'real data':'…'}/>
-      {latest?.coverage !== undefined && latest?.coverage !== null && <Metric label="Latest coverage" value={`${Math.round((latest.coverage??0)*100)}%`} note={`${latest.agents} agents`}/>}
-    </div>
 
     {runs && runs.length === 0 && <Card><p style={{padding:'1rem'}}>No runs yet. Start one from <a href="#/app/new-run">New run</a>.</p></Card>}
     {runs && runs.length > 0 && <Card><div className="card-head" style={{ marginBottom: 8 }}><h2>Recent runs</h2><Badge tone="neutral">{runs.length}</Badge></div>

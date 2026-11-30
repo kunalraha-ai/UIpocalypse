@@ -471,8 +471,8 @@ ol li{margin:12px 0}
 .metric small{font:500 12px 'Geist';color:var(--muted)}
 .metric strong{font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
 .metric span{font:400 12px 'Geist Mono';color:var(--muted)}
-/* metrics nested inside a card: no card chrome — just text */
-.card .metric{background:none;border:none;box-shadow:none;padding:0;border-radius:0}
+/* metric cards inside a card: tighter, lighter, still distinct */
+.card .metric{padding:16px 20px;border-radius:var(--radius-m);box-shadow:var(--shadow-s)}
 .gauge{height:6px;border-radius:999px;background:var(--surface-3);overflow:hidden}
 .gauge>i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width var(--t-slow) var(--ease)}
 .gauge.warn>i{background:var(--high)}
