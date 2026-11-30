@@ -780,8 +780,16 @@ function NotFound({error=false}:{error?:boolean}) {
 
 // PRODUCT APP
 const appNav = [
-  ['grid','Projects','/app/projects'],['play','New run','/app/new-run'],['report','Reports','/app/report'],
-  ['graph','State graph','/app/graph'],['code','Static scan','/app/static-scan'],['grid','Monitor wall','/app/wall'],['shield','Auth check','/app/authz'],['eye','Race volley','/app/volley'],['file','Exported tests','/app/exported'],['eye','Acknowledged','/app/acknowledged'],['settings','Settings','/app/settings'],
+  ['grid','Home','/app/projects'],['play','New run','/app/new-run'],['report','Reports','/app/report'],
+  ['graph','State graph','/app/graph'],
+] as const
+
+const toolsNav = [
+  ['grid','Monitor wall','/app/wall'],['shield','Auth check','/app/authz'],['eye','Race volley','/app/volley'],['code','Static scan','/app/static-scan'],
+] as const
+
+const qualityNav = [
+  ['file','Exported tests','/app/exported'],['eye','Acknowledged','/app/acknowledged'],['settings','Settings','/app/settings'],
 ] as const
 
 /** monitoring nav (second group in the sidebar) */
@@ -798,6 +806,10 @@ function AppShell({children, theme, setTheme}:{children:ReactNode;theme:string;s
     <nav>{appNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
     <div className="side-group-label">Monitoring</div>
     <nav>{monitorNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
+    <div className="side-group-label">Tools</div>
+    <nav>{toolsNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
+    <div className="side-group-label">Quality</div>
+    <nav>{qualityNav.map(([i,l,to])=><a href={`#${to}`} className={routeParts().path===to?'active':''} key={to}><Icon name={i}/><span>{l}</span></a>)}</nav>
     <div className="app-side-bottom"><a href="#/docs"><Icon name="file"/><span>Docs</span></a><ThemeToggle theme={theme} setTheme={setTheme}/><div className="avatar">AL</div></div>
   </aside><div className="app-main"><header className="app-top"><div><Badge tone="blue">Local tool</Badge><span>Test copies & live monitoring · everything runs on this machine</span></div><Button to="/early-access" variant="secondary">Join beta</Button></header><SafetyStatusBar project={loadProject()}/>{children}</div></div>
 }
@@ -808,39 +820,49 @@ function AppPageHead({title,copy,actions}:{title:string;copy?:string;actions?:Re
 
 function Projects() {
   const [runs,setRuns]=useState<RunRow[]|null>(null)
+  const [report,setReport]=useState<Report|null>(null)
   const [error,setError]=useState('')
   const project=loadProject()
   useEffect(()=>{ api.runs().then(r=>setRuns(r.runs)).catch(e=>setError(String(e.message??e))) },[])
+  const latest=runs?.[0] ?? null
+  useEffect(()=>{ if(latest) api.report(latest.id).then(r=>setReport(r.report)).catch(()=>{}) },[latest?.id])
 
-  // one "project" per tested target, latest run first
-  const projects=useMemo(()=>{
-    if(!runs) return []
-    const byTarget=new Map<string,RunRow[]>()
-    for(const r of runs){ const k=r.target_url; byTarget.set(k,[...(byTarget.get(k)??[]),r]) }
-    return [...byTarget.entries()].map(([url,rs])=>({ url, runs: rs.sort((a,b)=>b.id-a.id) }))
-  },[runs])
-  const openFindings=runs? runs.filter(r=>r.coverage!==null).length : 0
-  return <div className="app-page"><AppPageHead title="Projects" copy={project?`${project.path} → ${project.url}`:'Test targets this workspace has run against.'} actions={<Button to="/app/onboarding" icon="plus">{project?'Switch project':'Connect project'}</Button>}/>
+  const issueCount=report?.issues.length ?? 0
+  const fixedCount=report?.issues.filter(i=>i.fixVerified?.verdict==='fixed').length ?? 0
+  const stillBroken=report?.issues.filter(i=>i.fixVerified?.verdict==='still-broken').length ?? 0
+  return <div className="app-page">
+    <AppPageHead title="Home" copy={project?`${project.path||'(no source)'} → ${project.url}`:'Test targets this workspace has run against.'} actions={<Button to="/app/new-run" icon="play">New run</Button>}/>
     {error&&<Callout tone="warn" title="Backend unreachable">{error} — is the UIpocalypse web server running?</Callout>}
-    <div className="metric-grid">
-      <Metric label="Targets tested" value={String(projects.length)} note={runs?'real data':'…'}/>
+
+    {/* the loop at a glance — Linear pattern: answer "where am I?" first */}
+    <Card style={{ marginBottom: 20, padding: '32px 28px' }}>
+      <div className="card-head" style={{ marginBottom: 24 }}><h2 style={{ fontSize: 16 }}>The loop</h2>
+        {latest ? <Badge tone="neutral">latest: run #{latest.id}</Badge> : <Badge tone="neutral">no runs yet</Badge>}</div>
+      <LoopStepper stage={fixedCount > 0 ? 2 : issueCount > 0 ? 0 : -1} />
+      {issueCount > 0 && <div className="metric-grid" style={{ marginTop: 24, marginBottom: 0 }}>
+        <Metric label="Found" value={String(issueCount)} note={`${stillBroken} still broken`}/>
+        <Metric label="Fixed" value={String(fixedCount)} note="verified by replay"/>
+        <Metric label="Pinned" value="—" note="export a test to pin"/>
+      </div>}
+      {issueCount === 0 && latest && <p className="lede-small" style={{ border: 0, marginTop: 16 }}>No findings on the latest run — either the app survived the swarm, or the coverage was too thin to find anything. Check the report's "what was NOT tested" section.</p>}
+      {!latest && <p className="lede-small" style={{ border: 0, marginTop: 16 }}>No runs yet. Launch one to start the loop.</p>}
+    </Card>
+
+    {/* recent runs — Linear pattern: the work the user cares about */}
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 16, marginBottom: 24 }}>
       <Metric label="Runs recorded" value={runs?String(runs.length):'…'} note={runs?'real data':'…'}/>
-      <Metric label="Last run" value={runs&&runs.length?`#${Math.max(...runs.map(r=>r.id))}`:'—'} note={runs&&runs.length?new Date(runs[runs.length-1]!.started_at).toLocaleString():''}/>
+      <Metric label="Targets tested" value={runs?String(new Set(runs.map(r=>r.target_url)).size):'…'} note={runs?'real data':'…'}/>
+      {latest?.coverage !== undefined && latest?.coverage !== null && <Metric label="Latest coverage" value={`${Math.round((latest.coverage??0)*100)}%`} note={`${latest.agents} agents`}/>}
     </div>
-    {runs&&projects.length===0&&<Card><p style={{padding:'1rem'}}>No runs yet. Connect a project and start one from <a href="#/app/new-run">New run</a>.</p></Card>}
-    <div className="project-grid">{projects.map(({url,runs:rs})=>{
-      const latest=rs[0]!
-      return <Card key={url} interactive>
-        <div className="project-top"><span className="project-icon pi-0"><Icon name="terminal"/></span><span className="more">•••</span></div>
-        <h2>{url.replace(/^https?:\/\//,'')}</h2>
-        <p>{rs.length} run{rs.length===1?'':'s'} · {latest.agents} agents</p>
-        <div className="project-meta">
-          <Badge tone={latest.disabled_classes?'medium':'good'}>{latest.disabled_classes?'READ-ONLY RUN':'FULL RUN'}</Badge>
-          <small>{new Date(latest.started_at).toLocaleString()}</small>
-        </div>
-        
-        <Button to={`/app/report?run=${latest.id}`} variant="secondary">Open latest report</Button>
-      </Card>})}</div>
+
+    {runs && runs.length === 0 && <Card><p style={{padding:'1rem'}}>No runs yet. Start one from <a href="#/app/new-run">New run</a>.</p></Card>}
+    {runs && runs.length > 0 && <Card><div className="card-head" style={{ marginBottom: 8 }}><h2>Recent runs</h2><Badge tone="neutral">{runs.length}</Badge></div>
+      {runs.slice(0, 8).map(r => <div className="finding-preview" key={r.id}>
+        <Badge tone={r.disabled_classes ? 'medium' : 'good'}>{r.disabled_classes ? 'READ-ONLY' : 'FULL'}</Badge>
+        <div><b>{r.target_url.replace(/^https?:\/\//,'')}</b><small>run #{r.id} · {r.agents} agents · {r.duration_ms?`${(r.duration_ms/1000).toFixed(0)}s`:'—'} · {new Date(r.started_at).toLocaleString()}</small></div>
+        <a href={`#/app/report?run=${r.id}`} style={{ fontSize: 12, color: 'var(--accent)', whiteSpace: 'nowrap' }}>report →</a>
+      </div>)}
+    </Card>}
   </div>
 }
 

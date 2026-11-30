@@ -403,14 +403,13 @@ ol li{margin:12px 0}
 /* ============================================================
    PRODUCT APP — refined, calm, high-density without clutter
    ============================================================ */
-.app-shell{min-height:100vh;display:grid;grid-template-columns:var(--side-w,236px) 1fr}
-.app-side{position:fixed;z-index:20;inset:0 auto 0 0;width:var(--side-w,236px);background:var(--surface-2);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 14px;transition:width var(--t) var(--ease)}
-.app-shell{grid-template-columns:var(--side-w,236px) 1fr}
-.app-shell.side-open{--side-w:236px}
-.app-side nav{display:flex;flex-direction:column;width:100%;gap:4px;align-items:stretch}
-.app-side nav a,.app-side-bottom>a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--ink-2);font-size:13px;font-weight:400;position:relative;transition:all var(--t-fast) var(--ease)}
+.app-shell{min-height:100vh;display:grid;grid-template-columns:var(--side-w,256px) 1fr}
+.app-side{position:fixed;z-index:20;inset:0 auto 0 0;width:var(--side-w,256px);background:var(--surface-2);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 12px;transition:width var(--t) var(--ease)}
+.app-shell.side-open{--side-w:256px}
+.app-side nav{display:flex;flex-direction:column;width:100%;gap:2px;align-items:stretch}
+.app-side nav a,.app-side-bottom>a{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:8px;color:var(--ink-2);font-size:13px;font-weight:400;position:relative;transition:all var(--t-fast) var(--ease);border-left:2px solid transparent}
 .app-side nav a:hover{color:var(--ink);background:var(--surface-3)}
-.app-side nav a.active{color:var(--accent);background:var(--accent-soft);font-weight:500}
+.app-side nav a.active{color:var(--accent);background:var(--accent-soft);font-weight:500;border-left-color:var(--accent)}
 .app-side nav a svg,.app-side-bottom>a svg{opacity:.75}
 .app-side nav a.active svg{opacity:1}
 .app-side nav span,.app-side-bottom a span{display:none;position:absolute;left:56px;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:12px;white-space:nowrap;box-shadow:var(--shadow)}
@@ -442,8 +441,8 @@ ol li{margin:12px 0}
 .sb-ok{color:var(--good)}.sb-warn{color:var(--high)}.sb-off{color:var(--muted)}
 
 /* metrics / gauges */
-.metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
-.metric-grid.four,.compare-stats{grid-template-columns:repeat(4,1fr)}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.metric-grid.four,.compare-stats{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .metric{display:flex;flex-direction:column;gap:4px}
 .metric small{font:500 12px 'Geist';color:var(--muted)}
 .metric strong{font-size:30px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
