@@ -145,8 +145,8 @@ function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'ne
   return <span className={`badge badge-${tone}`}>{children}</span>
 }
 
-function Card({ children, className = '', interactive = false }: { children: ReactNode; className?: string; interactive?: boolean }) {
-  return <div className={`card ${interactive ? 'card-interactive' : ''} ${className}`}>{children}</div>
+function Card({ children, className = '', interactive = false, style }: { children: ReactNode; className?: string; interactive?: boolean; style?: React.CSSProperties }) {
+  return <div className={`card ${interactive ? 'card-interactive' : ''} ${className}`} style={style}>{children}</div>
 }
 
 function Logo({ compact = false }: { compact?: boolean }) {
