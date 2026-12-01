@@ -852,7 +852,7 @@ function Projects() {
     {error&&<Callout tone="warn" title="Backend unreachable">{error} — is the UIpocalypse web server running?</Callout>}
 
     {/* the loop at a glance — Linear pattern: answer "where am I?" first */}
-    <Card style={{ marginBottom: 20, padding: '32px 28px' }}>
+    <Card style={{ marginBottom: 32, padding: '32px 28px' }}>
       <div className="card-head" style={{ marginBottom: 24 }}><h2 style={{ fontSize: 16 }}>The loop</h2>
         {latest ? <Badge tone="neutral">latest: run #{latest.id}</Badge> : <Badge tone="neutral">no runs yet</Badge>}</div>
       <LoopStepper stage={fixedCount > 0 ? 2 : issueCount > 0 ? 0 : -1} />
